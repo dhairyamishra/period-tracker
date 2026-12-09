@@ -65,6 +65,8 @@ async function run() {
     assert.deepEqual(requests, []);
     const htmlCopy = servedUrl ? await download("#offline") : appPath;
     assert.equal(await fs.readFile(htmlCopy, "utf8"), await fs.readFile(appPath, "utf8"));
+    await download("#save");
+    await page.locator("#kept").click();
     await context.setOffline(true);
     await page.goto(pathToFileURL(htmlCopy).href);
     assert.equal(await page.locator("#offline-mode").isVisible(), true);
@@ -79,7 +81,12 @@ async function run() {
     assert.equal(await page.locator("#method li").count(), 6);
     await page.keyboard.press("Escape");
 
-    await page.locator("#history-list button").first().click();
+    await page.getByRole("button", {name: "Add last day", exact: true}).click();
+    assert.equal(await page.locator("#end").evaluate(input => input === document.activeElement), true);
+    await page.locator("#apply").click();
+    await notice("Entry unchanged");
+    assert.match(await page.locator("#file-status").textContent(), /Opened revision 0/);
+    await page.locator("#finish").click();
     await page.locator("#end").fill("2026-04-02");
     await page.locator("#apply").click();
     assert.match(await page.locator("#file-status").textContent(), /Unsaved/);
@@ -117,6 +124,8 @@ async function run() {
     const saved = JSON.parse(await fs.readFile(savedFile, "utf8"));
     assert.equal(saved.periods.at(-1).end, "2026-04-02");
     assert.equal(path.basename(await download("#save")), "record-001.json");
+    await page.locator("#kept").click();
+    assert.match(await page.locator("#file-status").textContent(), /Copy confirmed.*record-001.json/);
     const forecast = await page.locator("#forecast-title").textContent();
     await page.reload();
     assert.equal(await page.locator("#history-list li").count(), 0);
@@ -158,6 +167,7 @@ async function run() {
     assert.deepEqual([checks.leap, checks.dst, checks.cap, checks.rounding, checks.single, checks.local, checks.session], [2, 2, 6, 29, 1, 0, 0]);
     assert.deepEqual(checks.errors, [1, 6, 0, 1, 1, 1]);
     assert.deepEqual(checks.inside, [true, false, true, true, true, true]);
+    await checkCorrections(page, importFile, notice);
     for (const width of [320, 390, 768, 1280]) {
       await page.setViewportSize({width, height: 850});
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "Horizontal overflow at " + width);
@@ -165,12 +175,30 @@ async function run() {
     await page.locator("#example").click();
     const screenshot = process.env.DAYFOLD_SCREENSHOT;
     if (screenshot) await page.screenshot({path: screenshot, fullPage: true});
+    await page.setViewportSize({width: 390, height: 680});
+    await page.getByRole("button", {name: "Start my own record"}).click();
+    await page.keyboard.press("Escape");
+    assert.equal(await page.locator("#history-list li").count(), 4, "Cancel leaves the example untouched.");
+    await page.locator("#add").click();
+    await page.locator("#apply").click();
+    assert.equal(await page.locator("#history-list li").count(), 1);
+    assert.equal(await page.locator("#forecast-label").textContent(), "Next period");
+    assert.equal(await page.locator("#file-actions").evaluate(el => {
+      const bounds = el.getBoundingClientRect();
+      return bounds.top >= 0 && bounds.bottom <= innerHeight;
+    }), true, "The full save action and status must be visible after a phone edit.");
     const protocol = await context.newCDPSession(page);
     await protocol.send("Page.setDownloadBehavior", {behavior: "deny"});
     const [blockedCopy] = await Promise.all([page.waitForEvent("download"), page.locator("#save").click()]);
     assert.ok(await blockedCopy.failure(), "The browser must actually block this download.");
+    assert.equal(blockedCopy.suggestedFilename(), "record-001.json");
     assert.match(await page.locator("#file-status").textContent(), /Download requested/);
-    assert.equal(await page.locator("#history-list li").count(), 4);
+    const warning = page.waitForEvent("dialog");
+    await page.evaluate(() => setTimeout(() => location.reload(), 0));
+    const unload = await warning;
+    assert.equal(unload.type(), "beforeunload");
+    await unload.dismiss();
+    assert.equal(await page.locator("#history-list li").count(), 1);
     assert.deepEqual(errors, []);
     console.log("Passed in " + browser.browserType().name() + " " + browser.version() + ". Forecast, edit, invalid import, offline round trip, privacy and layout checked.");
     console.log("Synthetic replay · absolute errors " + checks.errors.join(", ") + " days · 5 of 6 starts inside the displayed span.");
@@ -179,5 +207,62 @@ async function run() {
     for (const file of await fs.readdir(dir)) await fs.unlink(path.join(dir, file));
     await fs.rmdir(dir);
   }
+}
+async function checkCorrections(page, importFile, notice) {
+  const periods = ["01-01", "01-29", "02-26", "05-21", "06-18", "07-16"].map(date => ({start: "2026-" + date}));
+  periods[3].gapBefore = true;
+  await importFile({version: 1, periods});
+  await notice("Record opened");
+  await page.getByRole("button", {name: "Edit period starting May 21, 2026"}).click();
+  await page.locator("#remove").click();
+  await page.locator("#accept-confirm").click();
+  await notice("Entry deleted");
+  assert.match(await page.locator("#history-list li").nth(1).innerText(), /Jun 18.*Gap before/s);
+  assert.match(await page.locator("#forecast-title").innerText(), /2 more starts/);
+  const moved = await page.evaluate(() => changedPeriods(
+    [{start: "2026-01-01"}, {start: "2026-03-01", gapBefore: true}, {start: "2026-04-01"}],
+    "2026-03-01", {start: "2026-04-28", gapBefore: true}
+  ));
+  assert.equal(moved.find(p => p.start === "2026-04-01").gapBefore, true);
+
+  const overlap = structuredClone(fromPlan);
+  overlap.periods.at(-1).end = "2026-04-27";
+  await importFile(overlap);
+  await page.locator("#accept-confirm").click();
+  await notice("Record opened");
+  assert.match(await page.locator("#forecast-title").innerText(), /Timing estimate paused/);
+  for (let i = 0; i < 8; i++) await page.locator("#prev").click();
+  assert.match(await page.locator("#month-title").innerText(), /April 2026/);
+  assert.equal(await page.locator("#days .expected-day").count(), 0);
+  assert.match(await page.locator("#duration").innerText(), /days/);
+
+  const year = {version: 1, periods: Array.from({length: 12}, (_, i) => ({start: "2025-" + String(i + 1).padStart(2, "0") + "-01"}))};
+  await importFile(year);
+  await page.locator("#more").focus();
+  await page.keyboard.press("Enter");
+  assert.equal(await page.locator("#history-list li").count(), 12);
+  assert.equal(await page.locator("#history-list button").nth(8).evaluate(el => el === document.activeElement), true);
+
+  // Simulate a slow device file provider, then start an edit while it is still reading.
+  await page.evaluate(() => {
+    const read = File.prototype.text;
+    File.prototype.text = async function () {
+      File.prototype.text = read;
+      const text = await read.call(this);
+      await new Promise(resolve => { window.finishTestRead = resolve; });
+      return text;
+    };
+  });
+  await importFile(fromPlan);
+  await page.waitForFunction(() => typeof window.finishTestRead === "function");
+  await page.locator("#add").click();
+  await page.locator("#start").fill("2026-10-08");
+  await page.evaluate(() => window.finishTestRead());
+  await page.locator("#apply").click();
+  assert.equal(await page.locator("#history-list li").count(), 13);
+  assert.match(await page.locator("#history-list li").first().innerText(), /Oct 8, 2026/);
+  await page.locator("#clear").click();
+  await page.locator("#accept-confirm").click();
+  await notice("Session cleared");
 }
 run().catch(error => { console.error(error); process.exitCode = 1; });

@@ -35,3 +35,9 @@ Physical iPhone Safari and Android Chrome save-and-reopen tests, an actual scree
 - Enabled GitHub Actions as the Pages source with HTTPS enforced. Only the self-contained HTML file goes in the release artifact. The planner, preview server, screenshots and test files remain in the source repository.
 - Pull requests exercise the hosted-to-offline download and record round trip with invented dates. The test clock stays fixed so the fixture results do not depend on the runner's date. A successful run on `main` can deploy using GitHub's short-lived deployment credentials.
 - A deployment checks the public HTML against the tested file's SHA-256 digest. The check retries briefly while GitHub's cache updates and fails the run if it continues serving different content.
+
+## Version 2
+
+The [v2 review report](V2-REVIEW.md) records the three independent reviews and the changes selected for release. The pull-request test and [first production deployment](https://github.com/dhairyamishra/period-tracker/actions/runs/48353428272) passed before v2 work began. The public page supplied a byte-identical offline app during a separate browser test.
+
+The simplest reliable save flow across the tested browsers was to keep the unload warning active for edited records and let the person acknowledge finding the file. Retrying a download uses the same filename. The app never inspects the Downloads folder. V2 moves the save action alongside its status and preserves the record format so people can continue with their existing files.

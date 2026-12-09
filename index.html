@@ -82,6 +82,8 @@ h1 { font-size: clamp(2.15rem, 4vw, 3.1rem); }
 .history-head { flex-wrap: wrap; margin-bottom: 12px; }
 .history h2 { font-size: 2rem; }
 .history-head p { font-size: .9rem; color: var(--muted); margin-top: 4px; }
+.file-actions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem 1.25rem; padding: 12px 16px; margin-bottom: 12px; background: var(--paper); border: 1px solid var(--line); border-radius: 10px; scroll-margin-block: 12px; }
+.file-actions .actions { gap: 12px; }
 .history-box { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 0 22px; }
 .empty { color: var(--muted); padding: 21px 0; }
 .history-list { list-style: none; padding: 0; margin: 0; }
@@ -136,6 +138,11 @@ input[type=date] { width: 100%; display: block; min-height: 44px; min-width: 0; 
 <main class="wrap">
   <div class="intro"><h1>Cycle overview</h1><time class="date-today" id="today-label"></time></div>
   <noscript>This offline tracker needs JavaScript enabled in your browser.</noscript>
+  <section class="file-actions" id="file-actions" aria-label="Your record file" hidden>
+    <span id="file-status" role="status"></span>
+    <div class="actions"><button class="button" id="save">Save updated copy</button><button class="link" id="kept" hidden>I kept this copy</button></div>
+  </section>
+  <p id="notice" role="status"></p>
   <section class="hero" aria-labelledby="forecast-title">
     <div class="hero-copy">
       <p class="eyebrow" id="forecast-label">Next period</p>
@@ -143,7 +150,7 @@ input[type=date] { width: 100%; display: block; min-height: 44px; min-width: 0; 
       <p class="summary" id="forecast-summary">Log four consecutive period starts to see when your next period may begin.</p>
       <p class="duration" id="duration" hidden></p>
       <div class="actions"><button class="button" id="add">Log a period</button><button class="button secondary" id="open">Open my file</button></div>
-      <div class="hero-links"><button class="link" id="example">Try an example</button><button class="link" id="explain" hidden>How this is estimated</button></div>
+      <div class="hero-links"><button class="link" id="finish" hidden>Add last day</button><button class="link" id="example">Try an example</button><button class="link" id="explain" hidden>How this is estimated</button></div>
       <input type="file" id="file" accept=".json,application/json" hidden>
     </div>
     <section class="calendar" aria-labelledby="month-title">
@@ -155,10 +162,9 @@ input[type=date] { width: 100%; display: block; min-height: 44px; min-width: 0; 
     </section>
   </section>
   <section class="history" aria-labelledby="history-title">
-    <div class="history-head"><div><h2 id="history-title">Period history</h2><p id="history-count">No entries yet</p></div><button class="button secondary" id="save" hidden>Save updated copy</button></div>
+    <div class="history-head"><div><h2 id="history-title">Period history</h2><p id="history-count">No entries yet</p></div></div>
     <div class="history-box"><p class="empty" id="empty">Periods you log will appear here.</p><ul class="history-list" id="history-list"></ul><button class="link" id="more" hidden>Show earlier entries</button></div>
-    <div class="toolbar"><span id="file-status"></span><button class="link utility" id="clear" hidden>Clear session</button></div>
-    <p id="notice" role="status" aria-live="polite"></p>
+    <div class="toolbar"><button class="link utility" id="clear" hidden>Clear session</button></div>
   </section>
 </main>
 <footer><div class="wrap"><span>Your period history stays in the file you keep.</span><a id="offline" download="dayfold.html">Download offline app</a><span id="offline-mode" hidden>Using the offline app</span></div></footer>
@@ -173,9 +179,10 @@ input[type=date] { width: 100%; display: block; min-height: 44px; min-width: 0; 
 </dialog>
 <dialog id="privacy" aria-labelledby="privacy-title"><div class="dialog-head"><h2 id="privacy-title">Privacy &amp; files</h2><button class="icon" data-close aria-label="Close privacy information">×</button></div>
   <p>Dayfold reads the file you choose on this device. Your entries and forecasts stay in the open tab until you clear it or leave. The app uses no account, analytics or online database.</p>
-  <p><strong>Keep your latest copy.</strong> After editing, choose <b>Save updated copy</b> and check your downloads. Next time, open the newest revision. An older copy will only know its own history. We can’t recover a lost file.</p>
+  <p><strong>Keep your latest copy.</strong> After editing, save the numbered file in a device-only folder. Check your downloads, then select <b>I kept this copy</b>. Next time, open that file to continue. If the download failed, choose <b>Download again</b> before leaving. We can’t recover a lost file.</p>
   <p><strong>Choose a device-only folder.</strong> The JSON file is plain text. Anyone with access can read it. A folder backed up to iCloud, OneDrive or another provider may sync it. Clearing the session leaves your saved copies in place.</p>
   <p><strong>For offline use,</strong> download the clean app before opening your record. Open that HTML file in a browser with JavaScript, even while disconnected. A hosted visit can reveal your IP address to the host. GitHub Pages logs visitor IPs for security.</p>
+  <p class="detail">Dayfold 2.0 · Compatible with version 1 record files</p>
 </dialog>
 <dialog id="method" aria-labelledby="method-title"><div class="dialog-head"><h2 id="method-title">Behind the estimate</h2><button class="icon" data-close aria-label="Close estimate details">×</button></div><div id="method-body"></div></dialog>
 <dialog id="confirm" aria-labelledby="confirm-title"><div class="dialog-head"><h2 id="confirm-title"></h2></div><p id="confirm-message"></p>
@@ -245,7 +252,8 @@ function estimate(periods) {
     const last = dayNumber(series[series.length - 1].start);
     window = {first: textDate(last + Math.min(...intervals)), center: textDate(last + middle(intervals)), last: textDate(last + Math.max(...intervals))};
   }
-  return {series, intervals, completed, window, duration: completed.length ? middle(completed.map(bleedingDays)) : null};
+  const overlapsLastPeriod = Boolean(window && series.at(-1).end && series.at(-1).end >= window.first);
+  return {series, intervals, completed, window: overlapsLastPeriod ? null : window, overlapsLastPeriod, duration: completed.length ? middle(completed.map(bleedingDays)) : null};
 }
 function element(tag, content, className) {
   const el = document.createElement(tag);
@@ -260,7 +268,7 @@ function recordFile(data) {
   return readable.size <= fileLimit ? readable : new Blob([JSON.stringify(data)], {type: "application/json"});
 }
 let record = blank();
-let active = false, sample = false, dirty = false, downloadRequested = false;
+let active = false, dirty = false, copyState = "none";
 let visibleEntries = 8, editingStart = null, month = localToday().slice(0, 7) + "-01";
 let pendingImport = 0;
 function say(message = "", error = false) {
@@ -302,7 +310,7 @@ function render() {
   const todayLabel = byId("today-label");
   todayLabel.dateTime = today;
   todayLabel.textContent = pretty(today, {weekday: "short", month: "short", day: "numeric", year: "numeric"});
-  byId("forecast-label").textContent = sample ? "Example record · Next period" : "Next period";
+  byId("forecast-label").textContent = record.example ? "Example record · Next period" : "Next period";
   let title = "Your first forecast", summary = "Log four consecutive period starts to see when your next period may begin.";
   if (f.window) {
     const w = f.window, past = today > w.last;
@@ -311,6 +319,9 @@ function render() {
     summary = w.first === w.last ? recent + ", each " + f.intervals[0] + " days long." : recent + ", the observed start range is " + pretty(w.first) + " – " + pretty(w.last) + ".";
     if (past) summary += " That estimate has passed. Log your next start when it happens.";
     else summary += " Your next start can fall outside this estimate.";
+  } else if (f.overlapsLastPeriod) {
+    title = "Timing estimate paused";
+    summary = "Your latest period overlaps the dates suggested by earlier cycles. Log your next start to update the estimate.";
   } else if (last) {
     const needed = 4 - f.series.length;
     title = needed + " more " + (needed === 1 ? "start" : "starts") + " to go";
@@ -321,8 +332,10 @@ function render() {
   byId("duration").hidden = !count;
   byId("duration").textContent = f.duration === null ? "Add a last day to track bleeding duration." : (f.completed.length === 1 ? "One completed period · " : "Usual bleeding duration · about ") + f.duration + (f.duration === 1 ? " day" : " days");
   byId("example").hidden = active;
+  byId("add").textContent = record.example ? "Start my own record" : "Log a period";
+  byId("finish").hidden = !last || Boolean(last.end) || Boolean(record.example);
   byId("explain").hidden = !count;
-  byId("history-count").textContent = count ? count + (count === 1 ? " entry" : " entries") + (sample ? " · invented example" : "") : "No entries yet";
+  byId("history-count").textContent = count ? count + (count === 1 ? " entry" : " entries") + (record.example ? " · invented example" : "") : "No entries yet";
   byId("empty").hidden = count > 0;
   const list = document.createDocumentFragment();
   for (const p of record.periods.slice(-visibleEntries).reverse()) {
@@ -331,22 +344,28 @@ function render() {
     const details = p.end ? "Ended " + pretty(p.end) + " · " + bleedingDays(p) + (bleedingDays(p) === 1 ? " day" : " days") : "Last day unrecorded";
     info.append(element("span", details + (p.gapBefore ? " · Gap before this entry" : ""), "detail"));
     const edit = element("button", "Edit", "link");
-    edit.setAttribute("aria-label", "Edit period starting " + pretty(p.start));
+    edit.setAttribute("aria-label", (record.example ? "Edit example period starting " : "Edit period starting ") + pretty(p.start));
     edit.addEventListener("click", () => openEditor(p));
     li.append(info, edit); list.append(li);
   }
   byId("history-list").replaceChildren(list);
   byId("more").hidden = count <= visibleEntries;
   byId("clear").hidden = !active;
-  byId("save").hidden = !active;
-  const status = downloadRequested ? "Download requested · Check your files." : dirty ? "Unsaved changes · Save a copy to keep them." : active ? (sample ? "Example in memory" : "Opened revision " + record.revision) : "";
+  byId("file-actions").hidden = !active;
+  byId("kept").hidden = copyState !== "requested";
+  byId("save").textContent = copyState === "requested" ? "Download again" : record.revision ? "Save updated copy" : "Save first copy";
+  let status = record.example ? "Example in memory" : "Opened revision " + record.revision;
+  if (copyState === "requested") status = "Download requested. Check your files for " + copyName(record) + ".";
+  else if (copyState === "kept") status = "Copy confirmed. Open " + copyName(record) + " next time.";
+  else if (dirty) status = "Unsaved changes. Save a copy to keep them.";
   byId("file-status").textContent = status;
   renderCalendar(f);
 }
-function openEditor(entry) {
+function openEditor(entry, field = "start") {
+  pendingImport++;
   editingStart = entry ? entry.start : null;
   byId("entry-form").reset();
-  byId("editor-title").textContent = entry ? "Edit period" : "Log a period";
+  byId("editor-title").textContent = entry ? (record.example ? "Edit example period" : "Edit period") : "Log a period";
   byId("apply").textContent = entry ? "Apply changes" : "Add period";
   byId("remove").hidden = !entry;
   byId("start").value = entry ? entry.start : localToday();
@@ -355,26 +374,43 @@ function openEditor(entry) {
   byId("start").max = byId("end").max = localToday();
   byId("entry-error").textContent = "";
   byId("editor").showModal();
-  byId("start").focus();
+  byId(field).focus();
 }
 function resetEditor() {
   editingStart = null; byId("entry-form").reset(); byId("entry-error").textContent = "";
 }
-function updatePeriods(periods, message, date) {
-  record = checkedRecord({...record, periods}, localToday());
-  active = true; dirty = true; downloadRequested = false;
+function updatePeriods(next, message, date) {
+  record = checkedRecord(next, localToday());
+  active = true; dirty = true; copyState = "none";
   if (date) setMonth(date);
   byId("editor").close();
   render(); say(message);
+  byId("file-actions").scrollIntoView({block: "nearest"});
   byId("save").focus({preventScroll: true});
+}
+function changedPeriods(periods, originalStart, replacement) {
+  const index = periods.findIndex(p => p.start === originalStart);
+  const remaining = periods.filter(p => p.start !== originalStart);
+  const previous = periods[index - 1], next = periods[index + 1];
+  // The break in tracking still exists if its marker is deleted or moved past a neighbor.
+  if (periods[index]?.gapBefore && next && (!replacement || replacement.start > next.start || (previous && replacement.start < previous.start))) {
+    remaining[index] = {...next, gapBefore: true};
+  }
+  if (replacement) remaining.push(replacement);
+  return remaining;
 }
 byId("entry-form").addEventListener("submit", event => {
   event.preventDefault();
   const entry = {start: byId("start").value};
   if (byId("end").value) entry.end = byId("end").value;
   if (byId("gap").checked) entry.gapBefore = true;
-  const periods = record.periods.filter(p => p.start !== editingStart);
-  try { updatePeriods([...periods, entry], editingStart ? "Entry updated." : "Period added.", entry.start); }
+  const original = record.periods.find(p => p.start === editingStart);
+  if (original && original.start === entry.start && original.end === entry.end && original.gapBefore === entry.gapBefore) {
+    byId("editor").close(); say("Entry unchanged."); return;
+  }
+  const base = record.example && !editingStart ? blank() : record;
+  const periods = changedPeriods(base.periods, editingStart, entry);
+  try { updatePeriods({...base, periods}, editingStart ? "Entry updated." : "Period added.", entry.start); }
   catch (error) { byId("entry-error").textContent = error.message; }
 });
 function confirmAction(title, message, accept) {
@@ -392,13 +428,14 @@ byId("accept-confirm").onclick = () => byId("confirm").close("yes");
 byId("cancel-confirm").onclick = () => byId("confirm").close("");
 byId("remove").onclick = async () => {
   if (await confirmAction("Delete this entry?", "Remove the period starting " + pretty(editingStart) + " from this session? Existing file copies keep their original contents.", "Delete entry")) {
-    updatePeriods(record.periods.filter(p => p.start !== editingStart), "Entry deleted. Save a new copy to keep this change.");
+    const periods = changedPeriods(record.periods, editingStart, null);
+    updatePeriods({...record, periods}, "Entry deleted. Save a new copy to keep this change.");
   }
 };
 function load(next, options = {}) {
   pendingImport++;
-  record = next; sample = Boolean(next.example); active = !options.empty;
-  dirty = false; downloadRequested = false; visibleEntries = 8;
+  record = next; active = !options.empty;
+  dirty = false; copyState = "none"; visibleEntries = 8;
   setMonth(localToday());
   resetEditor(); byId("file").value = ""; byId("method-body").replaceChildren();
   byId("confirm-message").textContent = "";
@@ -411,7 +448,7 @@ byId("example").onclick = () => {
     return {start: textDate(start), end: textDate(start + [4, 3, 4, 4][i])};
   });
   load(checkedRecord({...blank(), example: true, periods}, localToday()));
-  say("Example loaded. Clear the session to start your own record.");
+  say("Example loaded. Choose Start my own record to log your dates.");
 };
 byId("open").onclick = () => byId("file").click();
 byId("file").addEventListener("change", async event => {
@@ -427,6 +464,7 @@ byId("file").addEventListener("change", async event => {
     try { data = JSON.parse(source); } catch { throw Error("This is not a valid JSON record."); }
     const next = checkedRecord(data, localToday());
     if (dirty && !await confirmAction("Replace this session?", "Keep a copy of your current edits before opening another record.", "Replace session")) return;
+    if (request !== pendingImport) return;
     load(next); say("Record opened.");
   } catch (error) {
     if (request === pendingImport) {
@@ -435,16 +473,23 @@ byId("file").addEventListener("change", async event => {
     }
   }
 });
+function copyName(data) {
+  return (data.example ? "example-" : "record-") + String(data.revision).padStart(3, "0") + ".json";
+}
 byId("save").onclick = () => {
-  const revision = downloadRequested ? record.revision : (record.revision % 999999999) + 1;
+  const revision = copyState === "none" ? (record.revision % 999999999) + 1 : record.revision;
   const next = {...record, revision};
   const blob = recordFile(next);
   const url = URL.createObjectURL(blob), a = element("a");
-  a.href = url; a.download = (sample ? "example-" : "record-") + String(revision).padStart(3, "0") + ".json";
+  a.href = url; a.download = copyName(next);
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-  record = next; downloadRequested = true; render();
-  say("Open the latest copy next time. Choose a device-only folder to keep it off cloud storage.");
+  record = next; copyState = "requested"; render();
+  say("Keep the file in a device-only folder. If it didn’t arrive, download it again.");
+};
+byId("kept").onclick = () => {
+  dirty = false; copyState = "kept"; render(); say();
+  byId("save").focus({preventScroll: true});
 };
 byId("clear").onclick = async () => {
   if (await confirmAction("Clear this session?", "The record will be removed from this tab. Keep your latest file first. Saved copies stay on your device.", "Clear session")) {
@@ -475,13 +520,21 @@ function moveMonth(step) {
 }
 byId("prev").onclick = () => moveMonth(-1);
 byId("next").onclick = () => moveMonth(1);
-byId("more").onclick = () => { visibleEntries += 8; render(); };
+byId("more").onclick = () => {
+  const firstNew = visibleEntries;
+  visibleEntries += 8; render();
+  byId("history-list").children[firstNew].querySelector("button").focus();
+};
 byId("privacy-open").onclick = () => byId("privacy").showModal();
-byId("add").onclick = () => openEditor(null);
+byId("finish").onclick = () => openEditor(record.periods.at(-1), "end");
+byId("add").onclick = async () => {
+  if (record.example && dirty && !await confirmAction("Start your own record?", "Keep any example changes you want first. Adding your first personal period will replace this example.", "Continue")) return;
+  openEditor(null);
+};
 document.querySelectorAll("[data-close]").forEach(button => button.onclick = () => button.closest("dialog").close());
 byId("editor").addEventListener("close", () => { if (!byId("editor").open) resetEditor(); });
 window.addEventListener("beforeunload", event => {
-  if (dirty && !downloadRequested) { event.preventDefault(); event.returnValue = true; }
+  if (dirty) { event.preventDefault(); event.returnValue = true; }
 });
 window.addEventListener("pageshow", event => {
   if (event.persisted) {

@@ -8,7 +8,9 @@ Open [Dayfold on GitHub Pages](https://dhairyamishra.github.io/period-tracker/) 
 
 Download `index.html` and open it in a desktop browser. Select **Try an example** for an invented history, or **Log a period** to start a new one. Logging requires no internet connection.
 
-After editing, select **Save updated copy** and keep the numbered JSON file in a device-only folder. The next time you open Dayfold, select **Open my file** and choose your latest copy. Clearing the session removes the active record from the page. Each file you saved remains yours to keep or delete.
+After editing, save the numbered JSON file in a device-only folder. Once you can see the named file in that folder, select **I kept this copy**. If the browser blocked the download, **Download again** retries the same revision. Next time, select **Open my file** and choose your latest copy. Use **Add last day** when the latest period has ended. Clearing the session removes the active record from the page. Each file you saved remains yours to keep or delete.
+
+Dayfold 2.0 opens existing version 1 record files directly. To update an offline copy, download the current HTML and open your existing JSON file in it. The [v2 review report](V2-REVIEW.md) covers the issues reproduced and the fixes.
 
 For a local web preview, run `python preview.py` from this directory and open [the loopback preview](http://127.0.0.1:8765/). It serves only the app page. **Download offline app** on that page gives you a clean copy of the program, even with a record open.
 
