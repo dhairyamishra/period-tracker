@@ -21,6 +21,7 @@ async function run() {
     context.setDefaultTimeout(6500);
     const errors = [], requests = [];
     const page = await context.newPage();
+    await page.clock.setFixedTime(new Date("2026-12-09T17:00:00Z"));
     page.on("pageerror", error => errors.push(error.message));
     context.on("request", request => {
       if (/^https?:/.test(request.url())) requests.push(request.url());

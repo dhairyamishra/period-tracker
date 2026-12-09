@@ -1,0 +1,89 @@
+name: Test and deploy Dayfold
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dayfold-pages-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: Browser regression
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    outputs:
+      html_sha256: ${{ steps.digest.outputs.html_sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - name: Install browser test tools
+        run: |
+          tools_dir="$RUNNER_TEMP/dayfold-ci"
+          npm install --prefix "$tools_dir" --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.62.1
+          "$tools_dir/node_modules/.bin/playwright" install --with-deps chromium
+          echo "NODE_PATH=$tools_dir/node_modules" >> "$GITHUB_ENV"
+      - name: Test hosted and offline flows with synthetic records
+        env:
+          DAYFOLD_PREVIEW: http://127.0.0.1:8765/
+          DAYFOLD_BROWSER: chromium
+        run: |
+          python3 preview.py &
+          server_pid=$!
+          trap 'kill "$server_pid"' EXIT
+          curl --fail --silent --show-error --retry 8 --retry-connrefused --retry-delay 1 "$DAYFOLD_PREVIEW" --output /dev/null
+          node tests/browser.cjs
+      - name: Stage the tested app
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        id: digest
+        run: |
+          mkdir "$RUNNER_TEMP/dayfold-pages"
+          cp index.html "$RUNNER_TEMP/dayfold-pages/"
+          echo "html_sha256=$(sha256sum index.html | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - name: Upload the Pages artifact
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: ${{ runner.temp }}/dayfold-pages
+
+  deploy:
+    name: Publish and verify
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - name: Deploy the tested artifact
+        id: pages
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+      - name: Verify the public HTML matches the tested file
+        env:
+          PAGE_URL: ${{ steps.pages.outputs.page_url }}
+          EXPECTED_SHA256: ${{ needs.test.outputs.html_sha256 }}
+        run: |
+          for attempt in {1..12}; do
+            if curl --proto '=https' --fail --silent --show-error --max-time 10 "${PAGE_URL%/}/?release=$GITHUB_SHA" -o live.html &&
+               echo "$EXPECTED_SHA256  live.html" | sha256sum --check; then
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::The public page did not match the tested HTML."
+          exit 1

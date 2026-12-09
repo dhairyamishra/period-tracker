@@ -29,3 +29,9 @@
 | Layout and input | Checked 320, 390, 768 and 1280 CSS pixels for horizontal overflow. Opened the entry dialog with the keyboard, verified focus on its labeled first date, and dismissed it with Escape. |
 
 Physical iPhone Safari and Android Chrome save-and-reopen tests, an actual screen-reader session and first-time-user observation remain open. Public mobile support and real-world predictive accuracy are unverified.
+
+## GitHub Pages delivery
+
+- Enabled GitHub Actions as the Pages source with HTTPS enforced. Only the self-contained HTML file goes in the release artifact. The planner, preview server, screenshots and test files remain in the source repository.
+- Pull requests exercise the hosted-to-offline download and record round trip with invented dates. The test clock stays fixed so the fixture results do not depend on the runner's date. A successful run on `main` can deploy using GitHub's short-lived deployment credentials.
+- A deployment checks the public HTML against the tested file's SHA-256 digest. The check retries briefly while GitHub's cache updates and fails the run if it continues serving different content.

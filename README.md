@@ -4,6 +4,8 @@ Dayfold is a free, file-based period tracker. It estimates the next period start
 
 ## Try the prototype
 
+Open [Dayfold on GitHub Pages](https://dhairyamishra.github.io/period-tracker/) or select **Download offline app** there to keep a standalone copy.
+
 Download `index.html` and open it in a desktop browser. Select **Try an example** for an invented history, or **Log a period** to start a new one. Logging requires no internet connection.
 
 After editing, select **Save updated copy** and keep the numbered JSON file in a device-only folder. The next time you open Dayfold, select **Open my file** and choose your latest copy. Clearing the session removes the active record from the page. Each file you saved remains yours to keep or delete.
@@ -21,3 +23,7 @@ The app uses HTML, CSS and plain JavaScript. The optional preview server uses Py
 The optional development test uses Playwright and an installed Chrome browser. With Playwright available to Node.js, run `node tests/browser.cjs`. Set `DAYFOLD_PREVIEW` to the local preview URL to also test the clean app download, or `DAYFOLD_BROWSER=msedge` to use Edge. These tools are only needed to run the development checks.
 
 See the [original plan](PLAN.md) and [build decisions, problems and verification](BUILD-NOTES.md).
+
+## Releases
+
+Pull requests targeting `main` run the hosted and offline browser tests with synthetic records. A push to `main` runs those tests again, publishes `index.html` through GitHub Pages, and verifies the SHA-256 digest of the public page. Each deployment's test results and public verification appear in the [Actions history](https://github.com/dhairyamishra/period-tracker/actions/workflows/pages.yml). To redeploy, run **Test and deploy Dayfold** on `main` from that page. To roll back an app change, revert its commit on `main` and let the same workflow test and deploy the revert.
