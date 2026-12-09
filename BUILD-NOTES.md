@@ -1,0 +1,31 @@
+# Version 1 build notes
+
+## Decisions made during implementation
+
+- The app is a single HTML file. The hosted preview and the offline download use the same source. This lets someone keep using the tracker after the website is gone.
+- A fresh session starts empty. **Try an example** opens invented dates relative to today, labels them as an example, and keeps them separate from any file the person opens.
+- The record has an optional revision number separate from its format version. A record from the original plan, without a revision number, opens as revision zero. A newer download gets a neutral numbered filename.
+- Downloaded examples carry an explicit example marker and an `example-` filename. Reopening one still shows the example label. Saving a real history uses `record-` filenames.
+- The calendar distinguishes logged bleeding from the estimated start window using both shape and color. The forecast explanation lists the dates used, so someone can check the arithmetic.
+
+## Problems encountered
+
+- Browser downloads offer no reliable confirmation that the user kept the file. The app reports that a download was requested, keeps the record available, and asks before clearing or replacing edited history.
+- In the first offline browser check, Chrome treated a link to the already-open local HTML file as navigation instead of downloading another copy. The local version now identifies itself as the offline app. Only the web version offers the app download.
+- The local workspace started with only the plan. Ponytail is unavailable as an installed command in this chat. The design and implementation review use the official [planning](https://github.com/DietrichGebert/ponytail/blob/main/skills/ponytail/SKILL.md) and [review](https://github.com/DietrichGebert/ponytail/blob/main/skills/ponytail-review/SKILL.md) instructions directly.
+- Indenting a large imported JSON file could make its next export too large to reopen. Validation now checks the size of the normalized record before accepting an import or edit. Large records can export as compact JSON.
+- The first loopback server ran inside the network sandbox and the desktop could not reach it. Running the same loopback-only preview outside that sandbox returned HTTP 200.
+
+## Verification on December 9, 2026
+
+| Check | Result |
+| --- | --- |
+| Offline Chrome and Edge | Used an offline browser context to add, edit, delete, download, reload an empty session, and reopen a saved file. History, forecast and revision survived the round trip. |
+| Web to offline | Edge downloaded the HTML while a synthetic record was open. The download matched the original source byte for byte, opened offline and started empty. |
+| Browser privacy | In the Edge preview, the only initial HTTP request was the app. Loading, editing and exporting an example made zero additional HTTP requests. The tested origin had zero cookies, local storage entries, session storage entries or IndexedDB databases. |
+| Validation and data loss | Checked duplicate starts, overlaps, impossible dates, future logged dates, malformed JSON, unknown versions, canceled replacement, canceled deletion and a browser-blocked download. The current record survived. |
+| Forecast arithmetic | The plan fixture returned April 27, a span of April 26–28, and five days of bleeding. Leap day, daylight-saving transitions, rounded medians, one-day periods, a six-interval limit and a marked gap passed. |
+| Synthetic replay | For six successive invented starts, absolute errors were 1, 6, 0, 1, 1 and 1 days. Five of six landed inside the historical span. These numbers exercise the method and say nothing about accuracy for real people. |
+| Layout and input | Checked 320, 390, 768 and 1280 CSS pixels for horizontal overflow. Opened the entry dialog with the keyboard, verified focus on its labeled first date, and dismissed it with Escape. |
+
+Physical iPhone Safari and Android Chrome save-and-reopen tests, an actual screen-reader session and first-time-user observation remain open. Public mobile support and real-world predictive accuracy are unverified.

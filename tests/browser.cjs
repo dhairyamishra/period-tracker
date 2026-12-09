@@ -1,0 +1,182 @@
+// Optional development check. The tracker itself has no package dependencies.
+const assert = require("node:assert/strict");
+const fs = require("node:fs/promises");
+const os = require("node:os");
+const path = require("node:path");
+const {pathToFileURL} = require("node:url");
+const {chromium} = require("playwright");
+
+const appPath = path.resolve(__dirname, "../index.html");
+const appUrl = pathToFileURL(appPath).href;
+const fromPlan = {version: 1, periods: [
+  {start: "2026-01-01", end: "2026-01-05"}, {start: "2026-01-29", end: "2026-02-01"},
+  {start: "2026-02-28", end: "2026-03-04"}, {start: "2026-03-29"}
+]};
+
+async function run() {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "dayfold-test-"));
+  const browser = await chromium.launch({channel: process.env.DAYFOLD_BROWSER || "chrome", downloadsPath: dir});
+  try {
+    const context = await browser.newContext({locale: "en-US", timezoneId: "America/New_York", viewport: {width: 1200, height: 880}});
+    context.setDefaultTimeout(6500);
+    const errors = [], requests = [];
+    const page = await context.newPage();
+    page.on("pageerror", error => errors.push(error.message));
+    context.on("request", request => {
+      if (/^https?:/.test(request.url())) requests.push(request.url());
+    });
+    const servedUrl = process.env.DAYFOLD_PREVIEW;
+    await page.goto(servedUrl || appUrl);
+    assert.equal(await page.locator("#empty").isVisible(), true);
+    assert.deepEqual(requests, servedUrl ? [servedUrl] : []);
+    requests.length = 0;
+    const download = async selector => {
+      const [file] = await Promise.all([page.waitForEvent("download"), page.locator(selector).click()]);
+      const dest = path.join(dir, file.suggestedFilename());
+      await file.saveAs(dest);
+      return dest;
+    };
+    const importFile = async data => {
+      await page.locator("#file").setInputFiles({name: "fixture.json", mimeType: "application/json", buffer: Buffer.from(typeof data === "string" ? data : JSON.stringify(data))});
+    };
+    const notice = text => page.locator("#notice").filter({hasText: text}).waitFor();
+    await page.locator("#example").click();
+    assert.match(await page.locator("#forecast-label").textContent(), /Example record/);
+    assert.equal(await page.locator("#history-list li").count(), 4);
+    const example = await download("#save");
+    assert.equal(path.basename(example), "example-001.json");
+    await page.locator("#file").setInputFiles(example);
+    await notice("Record opened");
+    assert.match(await page.locator("#forecast-label").textContent(), /Example/);
+    await page.locator("#add").focus();
+    await page.keyboard.press("Enter");
+    assert.equal(await page.getByLabel("First day of bleeding").evaluate(input => document.activeElement === input), true);
+    await page.keyboard.press("Escape");
+    await page.locator("#history-list button").first().click();
+    await page.locator("#gap").check();
+    await page.locator("#apply").click();
+    assert.match(await page.locator("#forecast-title").textContent(), /3 more starts/);
+    const securityState = await page.evaluate(async () => ({
+      databases: (await indexedDB.databases()).length, local: localStorage.length,
+      session: sessionStorage.length, cookies: document.cookie
+    }));
+    assert.deepEqual(securityState, {databases: 0, local: 0, session: 0, cookies: ""});
+    assert.deepEqual(requests, []);
+    const htmlCopy = servedUrl ? await download("#offline") : appPath;
+    assert.equal(await fs.readFile(htmlCopy, "utf8"), await fs.readFile(appPath, "utf8"));
+    await context.setOffline(true);
+    await page.goto(pathToFileURL(htmlCopy).href);
+    assert.equal(await page.locator("#offline-mode").isVisible(), true);
+    assert.equal(await page.locator("#example").isVisible(), true);
+    requests.length = 0;
+    await importFile(fromPlan);
+    await notice("Record opened");
+    assert.match(await page.locator("#forecast-title").textContent(), /April 27/);
+    assert.match(await page.locator("#forecast-summary").textContent(), /Apr 26, 2026.*Apr 28, 2026/);
+    assert.match(await page.locator("#duration").textContent(), /5 days/);
+    await page.locator("#explain").click();
+    assert.equal(await page.locator("#method li").count(), 6);
+    await page.keyboard.press("Escape");
+
+    await page.locator("#history-list button").first().click();
+    await page.locator("#end").fill("2026-04-02");
+    await page.locator("#apply").click();
+    assert.match(await page.locator("#file-status").textContent(), /Unsaved/);
+    await page.locator("#add").click();
+    await page.locator("#start").fill("2026-04-01");
+    await page.locator("#apply").click();
+    assert.match(await page.locator("#entry-error").textContent(), /overlap/);
+    await page.locator("#start").fill("2026-03-29");
+    await page.locator("#apply").click();
+    assert.match(await page.locator("#entry-error").textContent(), /already/);
+    await page.locator("#start").fill("2026-04-27");
+    await page.locator("#end").fill("2026-04-27");
+    await page.locator("#apply").click();
+    assert.equal(await page.locator("#history-list li").count(), 5);
+
+    for (const invalid of ["{broken", {version: 2, periods: []}, {version: 1, periods: [{start: "2026-02-30"}]}, {version: 1, periods: [{start: "2999-01-01"}]}]) {
+      await importFile(invalid);
+      await notice("File could not be opened");
+      assert.equal(await page.locator("#history-list li").count(), 5);
+    }
+    await importFile(fromPlan);
+    await page.locator("#cancel-confirm").click();
+    assert.equal(await page.locator("#history-list li").count(), 5);
+    await page.locator("#history-list button").first().click();
+    await page.locator("#remove").click();
+    await page.locator("#cancel-confirm").click();
+    assert.equal(await page.locator("#editor").isVisible(), true);
+    await page.locator("#remove").click();
+    await page.locator("#accept-confirm").click();
+    await notice("Entry deleted");
+    assert.equal(await page.locator("#history-list li").count(), 4);
+
+    const savedFile = await download("#save");
+    assert.equal(path.basename(savedFile), "record-001.json");
+    const saved = JSON.parse(await fs.readFile(savedFile, "utf8"));
+    assert.equal(saved.periods.at(-1).end, "2026-04-02");
+    assert.equal(path.basename(await download("#save")), "record-001.json");
+    const forecast = await page.locator("#forecast-title").textContent();
+    await page.reload();
+    assert.equal(await page.locator("#history-list li").count(), 0);
+    await page.locator("#file").setInputFiles(savedFile);
+    await notice("Record opened");
+    assert.equal(await page.locator("#forecast-title").textContent(), forecast);
+    assert.equal(await page.locator("#history-list li").count(), 4);
+    await page.locator("#history-list button").first().click();
+    await page.locator("#gap").check();
+    await page.locator("#apply").click();
+    assert.match(await page.locator("#forecast-title").textContent(), /3 more starts/);
+    assert.equal(path.basename(await download("#save")), "record-002.json");
+    await page.locator("#clear").click();
+    await page.locator("#accept-confirm").click();
+    await notice("Session cleared");
+    assert.equal(await page.locator("#history-list li").count(), 0);
+    assert.deepEqual(requests, []);
+    assert.deepEqual(await context.cookies(), []);
+
+    const checks = await page.evaluate(() => {
+      const leap = dayNumber("2024-03-01") - dayNumber("2024-02-28");
+      const dst = dayNumber("2026-03-09") - dayNumber("2026-03-07");
+      const lengths = [28, 29, 30, 28, 35, 29, 28, 30, 31];
+      let day = dayNumber("2025-01-01");
+      const history = [{start: textDate(day)}];
+      const errors = [], inside = [];
+      for (const length of lengths) {
+        const f = estimate(history);
+        day += length;
+        const actual = textDate(day);
+        if (f.window) {
+          errors.push(Math.abs(dayNumber(f.window.center) - day));
+          inside.push(f.window.first <= actual && actual <= f.window.last);
+        }
+        history.push({start: actual});
+      }
+      return {leap, dst, cap: estimate(history).intervals.length, rounding: middle([28, 29]), single: bleedingDays({start: "2024-02-29", end: "2024-02-29"}), errors, inside, local: localStorage.length, session: sessionStorage.length};
+    });
+    assert.deepEqual([checks.leap, checks.dst, checks.cap, checks.rounding, checks.single, checks.local, checks.session], [2, 2, 6, 29, 1, 0, 0]);
+    assert.deepEqual(checks.errors, [1, 6, 0, 1, 1, 1]);
+    assert.deepEqual(checks.inside, [true, false, true, true, true, true]);
+    for (const width of [320, 390, 768, 1280]) {
+      await page.setViewportSize({width, height: 850});
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "Horizontal overflow at " + width);
+    }
+    await page.locator("#example").click();
+    const screenshot = process.env.DAYFOLD_SCREENSHOT;
+    if (screenshot) await page.screenshot({path: screenshot, fullPage: true});
+    const protocol = await context.newCDPSession(page);
+    await protocol.send("Page.setDownloadBehavior", {behavior: "deny"});
+    const [blockedCopy] = await Promise.all([page.waitForEvent("download"), page.locator("#save").click()]);
+    assert.ok(await blockedCopy.failure(), "The browser must actually block this download.");
+    assert.match(await page.locator("#file-status").textContent(), /Download requested/);
+    assert.equal(await page.locator("#history-list li").count(), 4);
+    assert.deepEqual(errors, []);
+    console.log("Passed in " + browser.browserType().name() + " " + browser.version() + ". Forecast, edit, invalid import, offline round trip, privacy and layout checked.");
+    console.log("Synthetic replay · absolute errors " + checks.errors.join(", ") + " days · 5 of 6 starts inside the displayed span.");
+  } finally {
+    await browser.close();
+    for (const file of await fs.readdir(dir)) await fs.unlink(path.join(dir, file));
+    await fs.rmdir(dir);
+  }
+}
+run().catch(error => { console.error(error); process.exitCode = 1; });

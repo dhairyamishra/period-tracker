@@ -1,0 +1,23 @@
+# Dayfold
+
+Dayfold is a free, file-based period tracker. It estimates the next period start and usual bleeding duration from the entries a person chooses to open on their own device.
+
+## Try the prototype
+
+Download `index.html` and open it in a desktop browser. Select **Try an example** for an invented history, or **Log a period** to start a new one. Logging requires no internet connection.
+
+After editing, select **Save updated copy** and keep the numbered JSON file in a device-only folder. The next time you open Dayfold, select **Open my file** and choose your latest copy. Clearing the session removes the active record from the page. Each file you saved remains yours to keep or delete.
+
+For a local web preview, run `python preview.py` from this directory and open [the loopback preview](http://127.0.0.1:8765/). It serves only the app page. **Download offline app** on that page gives you a clean copy of the program, even with a record open.
+
+## How it works
+
+Four consecutive starts give the first timing estimate. Dayfold uses the median of up to six recent cycle lengths. The displayed range is the shortest to the longest observed interval. Marking a gap restarts the timing series. For bleeding duration, both the first and last days count. The estimate uses the latest six completed periods.
+
+The app uses HTML, CSS and plain JavaScript. The optional preview server uses Python's standard library. No account, tracking, browser database or upload endpoint is involved. Record files are readable text. Device backups and cloud-synced folders may copy them. A web host can see visits to the site. Please use invented data for examples and bug reports.
+
+## Checks and decisions
+
+The optional development test uses Playwright and an installed Chrome browser. With Playwright available to Node.js, run `node tests/browser.cjs`. Set `DAYFOLD_PREVIEW` to the local preview URL to also test the clean app download, or `DAYFOLD_BROWSER=msedge` to use Edge. These tools are only needed to run the development checks.
+
+See the [original plan](PLAN.md) and [build decisions, problems and verification](BUILD-NOTES.md).

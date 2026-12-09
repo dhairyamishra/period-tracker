@@ -1,0 +1,3 @@
+# User-owned record exports can contain private health information.
+*.json
+__pycache__/
