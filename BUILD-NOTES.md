@@ -40,4 +40,12 @@ Physical iPhone Safari and Android Chrome save-and-reopen tests, an actual scree
 
 The [v2 review report](V2-REVIEW.md) records the three independent reviews and the changes selected for release. The pull-request test and [first production deployment](https://github.com/dhairyamishra/period-tracker/actions/runs/48353428272) passed before v2 work began. The public page supplied a byte-identical offline app during a separate browser test.
 
-The simplest reliable save flow across the tested browsers was to keep the unload warning active for edited records and let the person acknowledge finding the file. Retrying a download uses the same filename. The app never inspects the Downloads folder. V2 moves the save action alongside its status and preserves the record format so people can continue with their existing files.
+The simplest reliable save flow across the tested browsers was to keep the unload warning active for edited records and let the person acknowledge finding the file. Retrying a download suggests the same filename. The app never inspects the Downloads folder. The first v2 changes moved the save action alongside its status and retained format 1 for manual period records.
+
+### Daily check-ins and themes
+
+- A person can record bleeding or its absence with one tap. An unanswered date stays unknown. A repeated tap on the same answer leaves the record unchanged. The user can undo an answer, edit an earlier check-in or enter a known period manually. A fresh session still needs the user's latest file to continue that history.
+- Format 2 adds a `days` object keyed by calendar date. A boolean records the answer. Exports with no daily answers use format 1, including after the last check-in is removed. Older offline apps reject the new format. The existing file can be opened with the current HTML.
+- The forecast derives periods from supported transitions and keeps manual dates authoritative. For a cycle interval involving an inferred start, days inside an explicitly recorded period count as covered. This avoids treating a known bleeding span as a gap simply because the person did not tap each day. An unrecorded date outside covered spans can still break the timing series.
+- The theme follows the device on each fresh visit. Light and dark overrides apply to the open tab. The choice stays out of exported records and browser storage.
+- Desktop Chromium checks with synthetic data cover both file formats, repeat answers, undo, corrections, a local midnight transition and an answer that conflicts with a manual period. Physical iPhone and Android file picking, downloads and reopening are still unverified. On a phone the OS can close a tab before an unload warning appears.

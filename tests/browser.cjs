@@ -56,6 +56,7 @@ async function run() {
     assert.equal(await page.getByLabel("First day of bleeding").evaluate(input => document.activeElement === input), true);
     await page.keyboard.press("Escape");
     await page.locator("#history-list button").first().click();
+    await page.locator("#gap-options summary").click();
     await page.locator("#gap").check();
     await page.locator("#apply").click();
     assert.match(await page.locator("#forecast-title").textContent(), /3 more starts/);
@@ -138,6 +139,7 @@ async function run() {
     assert.equal(await page.locator("#forecast-title").textContent(), forecast);
     assert.equal(await page.locator("#history-list li").count(), 4);
     await page.locator("#history-list button").first().click();
+    await page.locator("#gap-options summary").click();
     await page.locator("#gap").check();
     await page.locator("#apply").click();
     assert.match(await page.locator("#forecast-title").textContent(), /3 more starts/);
@@ -172,6 +174,7 @@ async function run() {
     assert.deepEqual(checks.errors, [1, 6, 0, 1, 1, 1]);
     assert.deepEqual(checks.inside, [true, false, true, true, true, true]);
     await checkCorrections(page, importFile, notice);
+    await checkDailyTracking(page, importFile, download, notice);
     for (const width of [320, 390, 768, 1280]) {
       await page.setViewportSize({width, height: 850});
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "Horizontal overflow at " + width);
@@ -211,6 +214,92 @@ async function run() {
     for (const file of await fs.readdir(dir)) await fs.unlink(path.join(dir, file));
     await fs.rmdir(dir);
   }
+}
+async function checkDailyTracking(page, importFile, download, notice) {
+  const yes = page.getByRole("button", {name: "Period today", exact: true});
+  const no = page.getByRole("button", {name: "No period today", exact: true});
+  await page.setViewportSize({width: 390, height: 680});
+  await page.locator("#example").click();
+  await no.click();
+  assert.equal(await page.locator("dialog[open]").count(), 0);
+  assert.equal(await no.getAttribute("aria-pressed"), "true");
+  assert.equal(await page.locator("#history-list li").count(), 0);
+  await no.click();
+  await page.locator("#undo-day").click();
+  assert.equal(await no.getAttribute("aria-pressed"), "false", "A repeated answer adds no second change.");
+  await yes.click();
+  assert.equal(await page.locator("#history-list li").count(), 0, "An isolated Yes does not imply day one.");
+  const single = JSON.parse(await fs.readFile(await download("#save"), "utf8"));
+  assert.deepEqual(single.days, {"2026-12-09": true});
+  assert.equal(single.example, undefined);
+  assert.equal(single.version, 2);
+  await page.locator("#kept").click();
+  await page.reload();
+  await importFile(single);
+  await notice("Record opened");
+  assert.equal(await yes.getAttribute("aria-pressed"), "true");
+  await no.click();
+  await page.locator("#undo-day").click();
+  assert.equal(await yes.getAttribute("aria-pressed"), "true");
+  await page.locator("#mark-start").click();
+  assert.equal(await page.locator("#history-list li").count(), 1);
+  await no.click();
+  await notice("Adjust the period dates");
+  assert.equal(await yes.getAttribute("aria-pressed"), "true", "A contradictory check-in must preserve the manual entry.");
+  await page.locator("#undo-day").click();
+  assert.equal(await page.locator("#history-list li").count(), 0);
+  assert.equal(await yes.getAttribute("aria-pressed"), "true", "Undoing the boundary keeps the daily observation.");
+  await no.click();
+  assert.equal(await no.getAttribute("aria-pressed"), "true");
+
+  const days = {"2026-04-01": false, "2026-04-02": true, "2026-04-03": true, "2026-04-04": true, "2026-04-05": false};
+  await importFile({version: 2, periods: [], days});
+  await page.locator("#accept-confirm").click();
+  await notice("Record opened");
+  assert.match(await page.locator("#history-list li").innerText(), /3 days.*From check-ins/s);
+  await page.locator("#edit-day").click();
+  await page.locator("#day-date").fill("2026-04-03");
+  await page.locator("#remove-day").click();
+  assert.match(await page.locator("#history-list li").innerText(), /Last day unrecorded/);
+  await page.locator("#undo-day").click();
+  assert.match(await page.locator("#history-list li").innerText(), /3 days/);
+  await page.locator("#edit-day").click();
+  await page.locator("#day-date").fill("2026-04-03");
+  await page.locator("#edit-no").click();
+  assert.equal(await page.locator("#history-list li").count(), 2);
+  await page.locator("#undo-day").click();
+  assert.equal(await page.locator("#history-list li").count(), 1);
+  const derived = await page.evaluate(days => {
+    const display = periodsForDisplay({periods: [{start: "2026-04-02"}], days});
+    const mixed = periodsForDisplay({periods: [{start: "2026-03-02"}], days});
+    return [display, mixed];
+  }, days);
+  assert.deepEqual(derived[0], [{start: "2026-04-02", end: "2026-04-04", endFromDays: true}]);
+  assert.equal(derived[1].at(-1).gapBefore, true, "A missing span between inferred cycles is unknown.");
+  const crossoverGaps = await page.evaluate(() => {
+    const periods = [{start: "2026-04-01", end: "2026-04-03"}];
+    const lastGap = days => Boolean(periodsForDisplay({periods, days}).at(-1).gapBefore);
+    return [lastGap({"2026-04-04": false, "2026-04-05": true}), lastGap({"2026-04-05": false, "2026-04-06": true})];
+  });
+  assert.deepEqual(crossoverGaps, [false, true], "A manual period covers its recorded span, but not unlogged days after its end.");
+  for (const invalid of [
+    {version: 2, periods: [], days: {"2026-04-03": "yes"}},
+    {version: 2, periods: [{start: "2026-04-03"}], days: {"2026-04-03": false}},
+    {version: 1, periods: [], days},
+    {version: 2, periods: [], days: {"2999-01-01": true}}
+  ]) {
+    await importFile(invalid);
+    await notice("File could not be opened");
+    assert.equal(await page.locator("#history-list li").count(), 1);
+  }
+  await page.clock.setFixedTime(new Date("2026-12-10T05:01:00Z"));
+  await yes.click();
+  const crossed = JSON.parse(await fs.readFile(await download("#save"), "utf8"));
+  assert.equal(crossed.days["2026-12-10"], true);
+  await page.clock.setFixedTime(new Date("2026-12-09T17:00:00Z"));
+  await page.locator("#clear").click();
+  await page.locator("#accept-confirm").click();
+  await notice("Session cleared");
 }
 async function checkThemes(page) {
   const theme = page.getByRole("combobox", {name: "Color theme"});

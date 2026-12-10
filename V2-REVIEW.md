@@ -13,9 +13,9 @@ Three independent reviewers inspected v1 at `8130225` using the official [Ponyta
 | Medium | After **Show earlier entries** revealed the last page, keyboard focus moved to the page body. The next Tab skipped the newly shown entries. | Focus the first newly revealed entry's edit action. |
 | Low | Applying an unchanged entry marked a clean file as edited and prompted for another download. | Compare the dates and gap flag before changing the record. |
 
-The returning user's most frequent unfinished task is adding a last bleeding day. V2 gives the latest entry with an unrecorded end a direct **Add last day** action that opens the existing editor on the relevant field. The user chooses the date.
+For a returning user who logged a period manually, **Add last day** opens the latest eligible entry on the relevant field. The user chooses the date.
 
-The forecast's median, six-interval cap and inclusive duration arithmetic matched the plan. The release pipeline deployed only the tested HTML and verified its digest over HTTPS. V2 keeps the same version 1 JSON format, so existing files open directly.
+The forecast's median, six-interval cap and inclusive duration arithmetic matched the plan. The release pipeline deployed only the tested HTML and verified its digest over HTTPS. Existing format 1 JSON files continue to open directly.
 
 ## Verification after the fixes
 
@@ -26,5 +26,17 @@ Regression tests cover those interactions, both complete and incomplete record e
 The first pull-request run on Linux pressed Enter before the asynchronous import had revealed **Show earlier entries**. The keyboard regression now waits for the button to become visible before pressing Enter, then checks the twelve rows and the focused edit action.
 
 At the user's request, the release also includes light and dark appearances. A native keyboard-accessible menu lets people follow the device or override it for the current tab. The tests switch the device preference and both overrides, check calendar and editor colors, and verify the forecast and export fields stay intact.
+
+## Daily check-in review
+
+| Case | Release decision |
+| --- | --- |
+| A user answers **Period today** after a gap in tracking. | Record bleeding on that date. Identify a first day from a known transition or the user's explicit confirmation. |
+| The person entered a known period manually and skipped daily taps on its bleeding days. | Count the explicitly recorded span as covered when checking an interval involving an inferred start. Preserve breaks for genuinely unobserved dates. |
+| A **No period** answer contradicts an existing manual period. | Explain the conflict and keep both the current record and its unsaved changes intact. The user can correct the manual dates or select another answer. |
+| Someone takes a format 2 file back to an older offline app. | The older app rejects the unknown format. The current app opens formats 1 and 2 and writes format 1 whenever the record contains only manual periods. |
+| A returning user opens the app on a new day. | Prompt them to open their latest copy before checking in. The open tab holds the answer until they download the updated JSON file. |
+
+An independent desktop Chrome run exercised a daily answer through save, confirmation, reload and re-import. The regression also covered changing an answer, undoing it, correcting an earlier date, rejecting invalid files, and assigning a check-in after local midnight to the new day. Those checks used invented dates.
 
 Physical iPhone and Android file handling, actual screen-reader use, and accuracy for real people remain unverified. The phone layout results here are browser viewport tests.
