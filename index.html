@@ -4,25 +4,32 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="light">
+<meta name="color-scheme" content="light dark">
 <meta name="referrer" content="no-referrer">
 <link rel="icon" href="data:,">
 <title>Dayfold · Period tracker</title>
 <style>
 :root {
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-  color: #203c34; background: #f6f6f0; color-scheme: light;
-  --ink: #203c34; --deep: #203e35; --muted: #50645b; --blush: #f1bca5;
-  --paper: #fffdf7; --line: #cbd2c7; --serif: Georgia, "Times New Roman", serif;
+  color-scheme: light dark;
+  --ink: light-dark(#203c34, #e7eee8); --deep: light-dark(#203e35, #213b32);
+  --muted: light-dark(#50645b, #b7c9be); --blush: #f1bca5;
+  --paper: light-dark(#fffdf7, #1c2b25); --line: light-dark(#cbd2c7, #53695d);
+  --action: light-dark(#203e35, #bdd9c2); --on-action: light-dark(#fffdf7, #17281e);
+  --focus: light-dark(#ad552d, #ffd19d); --error: light-dark(#91391f, #ffb49b);
+  --serif: Georgia, "Times New Roman", serif;
+  color: var(--ink); background: light-dark(#f6f6f0, #111b17);
 }
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
 * { box-sizing: border-box; }
 body { margin: 0; }
 button, input, a { font: inherit; }
 button, .button { cursor: pointer; }
 button:disabled { cursor: default; opacity: .55; }
-:focus-visible { outline: 3px solid #ad552d; outline-offset: 4px; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; }
 .hero :focus-visible { outline-color: #ffd19d; }
-.calendar :focus-visible { outline-color: #ad552d; }
+.calendar :focus-visible { outline-color: var(--focus); }
 [hidden] { display: none !important; }
 button { color: inherit; }
 button, .button { touch-action: manipulation; }
@@ -31,16 +38,18 @@ a { color: var(--ink); text-underline-offset: 3px; }
 header { border-bottom: 1px solid var(--line); }
 .masthead, .row, .calendar-head, .actions, .history-head, .toolbar, .dialog-head { display: flex; align-items: center; }
 .masthead, .calendar-head, .history-head, .toolbar, .dialog-head { justify-content: space-between; gap: 1rem; }
-.masthead { min-height: 76px; }
+.masthead { min-height: 76px; flex-wrap: wrap; padding-block: 8px; }
+.settings { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem; }
+#theme { font: inherit; font-size: .88rem; min-height: 40px; padding: .4rem .5rem; border: 1px solid var(--line); border-radius: 7px; color: var(--ink); background: var(--paper); }
 .brand { display: flex; align-items: center; gap: .65rem; font: bold 1.9rem var(--serif); letter-spacing: -.08em; }
 .mark { width: 29px; height: 29px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 2px; transform: rotate(-6deg); }
-.mark i { background: var(--deep); border-radius: 80% 15% 65% 20%; }
+.mark i { background: var(--action); border-radius: 80% 15% 65% 20%; }
 .mark i:nth-child(2), .mark i:nth-child(3) { transform: rotate(90deg); }
 .mark i:last-child { background: #ab583b; }
 .link, .icon { border: 0; background: transparent; }
 .link { font-weight: 600; text-decoration: underline; text-underline-offset: 4px; padding: .55rem .2rem; }
 .utility { font-size: .88rem; }
-.button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: .65rem 1.05rem; font-weight: 650; border: 1px solid var(--deep); border-radius: 8px; background: var(--deep); color: var(--paper); text-decoration: none; }
+.button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: .65rem 1.05rem; font-weight: 650; border: 1px solid var(--action); border-radius: 8px; background: var(--action); color: var(--on-action); text-decoration: none; }
 .button:hover { filter: brightness(1.1); }
 .button.secondary { color: var(--ink); background: transparent; border-color: #9ea99c; }
 .intro { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin: 34px 0 18px; }
@@ -49,7 +58,19 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 400; letter-spacing: -.045e
 h1 { font-size: clamp(2.15rem, 4vw, 3.1rem); }
 .muted, .date-today { color: var(--muted); }
 .date-today { font-size: .92rem; }
-.hero { position: relative; display: grid; grid-template-columns: 1.18fr 1fr; gap: clamp(24px, 4vw, 58px); align-items: center; background: var(--deep); color: var(--paper); border-radius: 17px; padding: clamp(24px, 4vw, 48px); }
+.checkin { border-top: 1px solid var(--line); padding: 16px 0 19px; }
+.checkin .toolbar { padding-top: 0; gap: .5rem 1rem; }
+.checkin .actions { gap: 6px; }
+.answer { min-height: 44px; padding: .55rem 1rem; background: var(--paper); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; font-weight: 650; }
+.answer[aria-pressed="true"] { background: var(--action); color: var(--on-action); border-color: var(--action); }
+.answer[aria-pressed="true"]::before { content: "✓ " / ""; }
+.checkin-feedback { display: flex; align-items: baseline; flex-wrap: wrap; gap: .25rem .8rem; margin-top: .4rem; font-size: .9rem; color: var(--muted); }
+.checkin-feedback .link { padding-block: .25rem; }
+.check-day { font: inherit; padding: 0; cursor: pointer; border: 0; }
+.no-day { background: transparent; color: var(--ink); border-bottom: 2px solid var(--muted); }
+#editor details { margin: 8px 0; }
+#editor summary { cursor: pointer; color: var(--muted); }
+.hero { position: relative; display: grid; grid-template-columns: 1.18fr 1fr; gap: clamp(24px, 4vw, 58px); align-items: center; background: var(--deep); color: #fffdf7; border-radius: 17px; padding: clamp(24px, 4vw, 48px); }
 .hero-copy { min-width: 0; }
 .eyebrow { color: #e8baa6; font-size: .79rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; margin-bottom: 12px; }
 .hero h2 { font-size: clamp(2.5rem, 4.6vw, 4.35rem); line-height: 1.04; text-wrap: balance; margin-bottom: 14px; }
@@ -57,23 +78,23 @@ h1 { font-size: clamp(2.15rem, 4vw, 3.1rem); }
 .actions { flex-wrap: wrap; gap: 9px; }
 .hero .actions { margin-top: 24px; }
 .hero .button { background: var(--blush); border-color: var(--blush); color: #23392e; }
-.hero .button.secondary { background: transparent; border-color: #869f92; color: var(--paper); }
+.hero .button.secondary { background: transparent; border-color: #869f92; color: #fffdf7; }
 .hero .link { color: #f0d5c7; font-size: .88rem; }
 .hero-links { display: flex; gap: 1rem; flex-wrap: wrap; margin-top: 7px; }
 .duration { margin-top: 20px; padding-top: 14px; border-top: 1px solid #567167; color: #e6ede4; font-size: .94rem; }
-.calendar { overflow: hidden; background: var(--paper); color: var(--ink); padding: 19px 24px 18px; border-radius: 10px; box-shadow: 0 6px 0 #99ae98; }
+.calendar { overflow: hidden; background: var(--paper); color: var(--ink); padding: 19px 24px 18px; border-radius: 10px; box-shadow: 0 6px 0 light-dark(#99ae98, #415b4d); }
 .calendar-head { padding-bottom: 12px; border-bottom: 1px solid var(--line); }
 .calendar h3 { font-size: clamp(1.38rem, 2.5vw, 1.9rem); }
 .calendar-nav { gap: 4px; }
 .icon { display: inline-grid; place-items: center; min-width: 34px; min-height: 34px; border: 1px solid var(--line); border-radius: 50%; font-size: 1.08rem; }
-.icon:hover, .button.secondary:hover { background: #e9ece3; }
+.icon:hover, .button.secondary:hover { background: light-dark(#e9ece3, #37493e); }
 .hero .button.secondary:hover { background: #325246; }
 .calendar table { width: 100%; border-collapse: collapse; table-layout: fixed; text-align: center; font-variant-numeric: tabular-nums; }
 .calendar th { color: var(--muted); font-size: .77rem; padding: 11px 0 5px; font-weight: 600; }
 .calendar td { padding: 1px 0; height: 31px; font-size: .86rem; }
 .day { display: inline-grid; place-items: center; width: 29px; height: 29px; }
-.period-day { background: #f4c4b0; border-radius: 50%; }
-.expected-day { border: 1px dashed #385a4c; border-radius: 5px; }
+.period-day { background: #f4c4b0; color: #23392e; border-radius: 50%; }
+.expected-day { border: 1px dashed light-dark(#385a4c, #bdd9c2); border-radius: 5px; }
 .today { font-weight: 750; text-decoration: underline 2px; text-underline-offset: 3px; }
 .legend { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 10px; display: flex; flex-wrap: wrap; column-gap: 14px; row-gap: 5px; font-size: .76rem; color: var(--muted); }
 .legend span { display: inline-flex; align-items: center; gap: 5px; }
@@ -82,10 +103,12 @@ h1 { font-size: clamp(2.15rem, 4vw, 3.1rem); }
 .history-head { flex-wrap: wrap; margin-bottom: 12px; }
 .history h2 { font-size: 2rem; }
 .history-head p { font-size: .9rem; color: var(--muted); margin-top: 4px; }
+.file-actions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem 1.25rem; padding: 12px 16px; margin-bottom: 12px; background: var(--paper); border: 1px solid var(--line); border-radius: 10px; scroll-margin-block: 12px; }
+.file-actions .actions { gap: 12px; }
 .history-box { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 0 22px; }
 .empty { color: var(--muted); padding: 21px 0; }
 .history-list { list-style: none; padding: 0; margin: 0; }
-.history-list li { padding: 12px 0; display: flex; align-items: center; justify-content: space-between; gap: .75rem; border-bottom: 1px solid #dce0d7; }
+.history-list li { padding: 12px 0; display: flex; align-items: center; justify-content: space-between; gap: .75rem; border-bottom: 1px solid var(--line); }
 .history-list li:last-child { border: none; }
 .history-list strong { font-weight: 650; }
 .detail { display: block; color: var(--muted); font-size: .88rem; margin-top: 2px; }
@@ -93,7 +116,7 @@ h1 { font-size: clamp(2.15rem, 4vw, 3.1rem); }
 #file-status, #notice { font-size: .9rem; line-height: 1.5; }
 #notice:not(:empty) { padding: 8px 0; font-weight: 600; }
 #notice:empty { height: 0; }
-.status-error, .error { color: #92371e; }
+.status-error, .error, .danger { color: var(--error); }
 footer { border-top: 1px solid var(--line); padding: 17px 0 24px; }
 footer .wrap { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: .75rem; color: var(--muted); font-size: .88rem; }
 dialog { background: var(--paper); color: var(--ink); border: 1px solid var(--line); border-radius: 15px; width: min(510px, calc(100% - 24px)); max-height: 88dvh; padding: 24px; box-shadow: 0 18px 70px #142a2433; }
@@ -106,10 +129,9 @@ dialog ul { padding-left: 20px; }
 dialog .actions { margin-top: 20px; }
 label.field { display: block; margin: 13px 0; font-weight: 600; }
 .field span { font-weight: 400; color: var(--muted); font-size: .88rem; }
-input[type=date] { width: 100%; display: block; min-height: 44px; min-width: 0; border: 1px solid #9ba99b; background: #fff; color: var(--ink); border-radius: 6px; padding: 6px 10px; margin-top: 5px; }
+input[type=date] { width: 100%; display: block; min-height: 44px; min-width: 0; border: 1px solid #9ba99b; background: light-dark(#fff, #121f19); color: var(--ink); border-radius: 6px; padding: 6px 10px; margin-top: 5px; }
 .checkbox { display: flex; align-items: center; gap: 9px; min-height: 42px; }
-.checkbox input { width: 18px; height: 18px; accent-color: var(--deep); }
-.danger { color: #91391f; }
+.checkbox input { width: 18px; height: 18px; accent-color: var(--action); }
 .error { font-weight: 600; }
 .sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (max-width: 740px) {
@@ -131,34 +153,46 @@ input[type=date] { width: 100%; display: block; min-height: 44px; min-width: 0; 
 <body>
 <header><div class="wrap masthead">
   <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Dayfold</div>
-  <button class="link utility" id="privacy-open">Privacy &amp; files</button>
+  <div class="settings"><select id="theme" aria-label="Color theme">
+    <option value="system">Device theme</option><option value="light">Light mode</option><option value="dark">Dark mode</option>
+  </select><button class="link utility" id="privacy-open">Privacy &amp; files</button></div>
 </div></header>
 <main class="wrap">
-  <div class="intro"><h1>Cycle overview</h1><time class="date-today" id="today-label"></time></div>
+  <div class="intro"><h1>Today’s check-in</h1><time class="date-today" id="today-label"></time></div>
   <noscript>This offline tracker needs JavaScript enabled in your browser.</noscript>
+  <section class="checkin" aria-label="Daily period check-in">
+    <div class="toolbar"><div class="actions" role="group" aria-label="Bleeding today">
+      <button class="answer" id="yes-today" aria-pressed="false">Period today</button>
+      <button class="answer" id="no-today" aria-pressed="false">No period today</button>
+    </div><button class="link utility" id="open">Open my file</button></div>
+    <div class="checkin-feedback"><span id="day-status" role="status"></span><button class="link" id="mark-start" hidden>Mark today as the first day</button><button class="link" id="undo-day" hidden>Undo</button></div>
+    <input type="file" id="file" accept=".json,application/json" hidden>
+  </section>
+  <section class="file-actions" id="file-actions" aria-label="Your record file" hidden>
+    <span id="file-status" role="status"></span>
+    <div class="actions"><button class="button" id="save">Save updated copy</button><button class="link" id="kept" hidden>I kept this copy</button></div>
+  </section>
+  <p id="notice" role="status"></p>
   <section class="hero" aria-labelledby="forecast-title">
     <div class="hero-copy">
       <p class="eyebrow" id="forecast-label">Next period</p>
       <h2 id="forecast-title">Your first forecast</h2>
       <p class="summary" id="forecast-summary">Log four consecutive period starts to see when your next period may begin.</p>
       <p class="duration" id="duration" hidden></p>
-      <div class="actions"><button class="button" id="add">Log a period</button><button class="button secondary" id="open">Open my file</button></div>
-      <div class="hero-links"><button class="link" id="example">Try an example</button><button class="link" id="explain" hidden>How this is estimated</button></div>
-      <input type="file" id="file" accept=".json,application/json" hidden>
+      <div class="hero-links"><button class="link" id="finish" hidden>Add last day</button><button class="link" id="example">Try an example</button><button class="link" id="explain" hidden>How this is estimated</button></div>
     </div>
     <section class="calendar" aria-labelledby="month-title">
       <div class="calendar-head"><h3 id="month-title" aria-live="polite"></h3><div class="row calendar-nav">
         <button class="icon" id="prev" aria-label="Previous month">‹</button><button class="icon" id="next" aria-label="Next month">›</button>
       </div></div>
       <table aria-labelledby="month-title"><thead><tr><th scope="col">Mo</th><th scope="col">Tu</th><th scope="col">We</th><th scope="col">Th</th><th scope="col">Fr</th><th scope="col">Sa</th><th scope="col">Su</th></tr></thead><tbody id="days"></tbody></table>
-      <div class="legend"><span><i class="key period-day"></i>Logged period</span><span><i class="key expected-day"></i>Estimated start</span></div>
+      <div class="legend"><span><i class="key period-day"></i>Logged period</span><span><i class="key expected-day"></i>Estimated start</span><span id="no-key" hidden><i class="key no-day"></i>No period</span></div>
     </section>
   </section>
   <section class="history" aria-labelledby="history-title">
-    <div class="history-head"><div><h2 id="history-title">Period history</h2><p id="history-count">No entries yet</p></div><button class="button secondary" id="save" hidden>Save updated copy</button></div>
+    <div class="history-head"><div><h2 id="history-title">Period history</h2><p id="history-count">No entries yet</p></div><button class="link" id="add">Log other dates</button></div>
     <div class="history-box"><p class="empty" id="empty">Periods you log will appear here.</p><ul class="history-list" id="history-list"></ul><button class="link" id="more" hidden>Show earlier entries</button></div>
-    <div class="toolbar"><span id="file-status"></span><button class="link utility" id="clear" hidden>Clear session</button></div>
-    <p id="notice" role="status" aria-live="polite"></p>
+    <div class="toolbar"><button class="link utility" id="edit-day" hidden>Edit a check-in</button><button class="link utility" id="clear" hidden>Clear session</button></div>
   </section>
 </main>
 <footer><div class="wrap"><span>Your period history stays in the file you keep.</span><a id="offline" download="dayfold.html">Download offline app</a><span id="offline-mode" hidden>Using the offline app</span></div></footer>
@@ -166,16 +200,22 @@ input[type=date] { width: 100%; display: block; min-height: 44px; min-width: 0; 
 <dialog id="editor" aria-labelledby="editor-title"><div class="dialog-head"><h2 id="editor-title">Log a period</h2><button class="icon" data-close aria-label="Close entry editor">×</button></div>
   <form id="entry-form"><label class="field">First day of bleeding<input id="start" type="date" required></label>
     <label class="field">Last day of bleeding <span>(optional)</span><input id="end" type="date"></label>
-    <label class="checkbox"><input id="gap" type="checkbox">I missed an entry before this period</label>
+    <details id="gap-options"><summary>Gap in tracking?</summary><label class="checkbox"><input id="gap" type="checkbox">I missed an entry before this period</label></details>
     <p class="error" id="entry-error" role="alert"></p>
     <div class="actions"><button type="submit" class="button" id="apply">Add period</button><button type="button" class="link danger" id="remove" hidden>Delete entry</button></div>
   </form>
 </dialog>
+<dialog id="day-editor" aria-labelledby="day-editor-title"><div class="dialog-head"><h2 id="day-editor-title">Edit a check-in</h2><button class="icon" data-close aria-label="Close check-in editor">×</button></div>
+  <label class="field">Check-in date<input type="date" id="day-date" required></label>
+  <p id="day-detail" role="status"></p>
+  <div class="actions"><button class="answer" id="edit-yes" aria-pressed="false">Period</button><button class="answer" id="edit-no" aria-pressed="false">No period</button><button class="link" id="remove-day" hidden>Remove check-in</button></div>
+</dialog>
 <dialog id="privacy" aria-labelledby="privacy-title"><div class="dialog-head"><h2 id="privacy-title">Privacy &amp; files</h2><button class="icon" data-close aria-label="Close privacy information">×</button></div>
   <p>Dayfold reads the file you choose on this device. Your entries and forecasts stay in the open tab until you clear it or leave. The app uses no account, analytics or online database.</p>
-  <p><strong>Keep your latest copy.</strong> After editing, choose <b>Save updated copy</b> and check your downloads. Next time, open the newest revision. An older copy will only know its own history. We can’t recover a lost file.</p>
+  <p><strong>Keep your latest copy.</strong> After editing, save the numbered file in a device-only folder. Check your downloads, then select <b>I kept this copy</b>. Next time, open that file to continue. If the download failed, choose <b>Download again</b> before leaving. We can’t recover a lost file.</p>
   <p><strong>Choose a device-only folder.</strong> The JSON file is plain text. Anyone with access can read it. A folder backed up to iCloud, OneDrive or another provider may sync it. Clearing the session leaves your saved copies in place.</p>
   <p><strong>For offline use,</strong> download the clean app before opening your record. Open that HTML file in a browser with JavaScript, even while disconnected. A hosted visit can reveal your IP address to the host. GitHub Pages logs visitor IPs for security.</p>
+  <p class="detail">Dayfold 2.0 · Opens version 1 and 2 record files. Files with daily check-ins use version 2.</p>
 </dialog>
 <dialog id="method" aria-labelledby="method-title"><div class="dialog-head"><h2 id="method-title">Behind the estimate</h2><button class="icon" data-close aria-label="Close estimate details">×</button></div><div id="method-body"></div></dialog>
 <dialog id="confirm" aria-labelledby="confirm-title"><div class="dialog-head"><h2 id="confirm-title"></h2></div><p id="confirm-message"></p>
@@ -184,6 +224,10 @@ input[type=date] { width: 100%; display: block; min-height: 44px; min-width: 0; 
 <script>
 "use strict";
 const byId = id => document.getElementById(id);
+byId("theme").value = "system";
+byId("theme").addEventListener("change", event => {
+  document.documentElement.dataset.theme = event.target.value;
+});
 const dayMs = 86400000;
 const textDate = day => new Date(day * dayMs).toISOString().slice(0, 10);
 const dayNumber = date => Date.parse(date + "T00:00:00Z") / dayMs;
@@ -201,9 +245,12 @@ function validDate(value) {
 }
 function plainObject(value) { return value !== null && typeof value === "object" && !Array.isArray(value); }
 function checkedRecord(data, today) {
-  if (!plainObject(data) || data.version !== 1) throw Error("This file needs Dayfold record format version 1.");
+  if (!plainObject(data) || ![1, 2].includes(data.version)) throw Error("Choose a Dayfold record in format version 1 or 2.");
   if (!Array.isArray(data.periods)) throw Error("The file needs a list of periods.");
-  if (Object.keys(data).some(key => !["periods", "version", "revision", "example"].includes(key))) throw Error("This file contains fields Dayfold cannot preserve.");
+  const fields = ["periods", "version", "revision", "example"];
+  if (data.version === 2) fields.push("days");
+  if (Object.keys(data).some(key => !fields.includes(key))) throw Error("This file contains fields Dayfold cannot preserve.");
+  if (data.version === 2 && !plainObject(data.days)) throw Error("This record needs a list of daily check-ins.");
   if ("example" in data && typeof data.example !== "boolean") throw Error("The example marker must be true or false.");
   const revision = data.revision === undefined ? 0 : data.revision;
   if (!Number.isSafeInteger(revision) || revision < 0 || revision > 999999999) throw Error("The file revision is outside the supported range.");
@@ -224,6 +271,16 @@ function checkedRecord(data, today) {
     if (previous.end && previous.end >= periods[i].start) throw Error("Two logged periods overlap. Check their dates.");
   }
   const record = {version: 1, revision, periods, ...(data.example ? {example: true} : {})};
+  if (data.version === 2) {
+    const dates = Object.keys(data.days).sort();
+    let periodIndex = 0;
+    for (const date of dates) {
+      if (!validDate(date) || date > today || typeof data.days[date] !== "boolean") throw Error("Each check-in needs a valid date through today and a yes or no answer.");
+      while (periodIndex < periods.length && (periods[periodIndex].end || periods[periodIndex].start) < date) periodIndex++;
+      if (!data.days[date] && periods[periodIndex]?.start <= date) throw Error("The period starting " + pretty(periods[periodIndex].start) + " includes " + pretty(date) + ". Adjust the period dates or change the No period check-in.");
+    }
+    if (dates.length) { record.version = 2; record.days = Object.fromEntries(dates.map(date => [date, data.days[date]])); }
+  }
   // Reserve room for the next revision so a valid edit can always be exported and reopened.
   if (recordFile({...record, revision: 999999999}).size > fileLimit) throw Error("This record exceeds the 1 MiB limit.");
   return record;
@@ -234,6 +291,42 @@ const middle = values => {
   return Math.round((ordered[half] + ordered[Math.floor((ordered.length - 1) / 2)]) / 2);
 };
 const bleedingDays = entry => dayNumber(entry.end) - dayNumber(entry.start) + 1;
+function periodsForDisplay(data) {
+  if (!data.days) return data.periods;
+  const periods = data.periods.map(p => ({...p}));
+  const answers = {...data.days};
+  for (const p of periods) answers[p.start] = true;
+  const dates = Object.keys(answers).sort();
+  const position = new Map(dates.map((date, i) => [date, i]));
+  const inferred = [];
+  let manual = 0;
+  for (let i = 0; i < dates.length; i++) {
+    if (!answers[dates[i]]) continue;
+    const first = dates[i];
+    let last = first;
+    while (i + 1 < dates.length && answers[dates[i + 1]] && dayNumber(dates[i + 1]) === dayNumber(last) + 1) last = dates[++i];
+    const ended = answers[textDate(dayNumber(last) + 1)] === false;
+    while (manual < periods.length && (periods[manual].end || periods[manual].start) < first) manual++;
+    if (manual < periods.length && periods[manual].start <= last) {
+      // Manual boundaries take priority. Only a continuous run from a known start can supply its end.
+      let anchor = manual;
+      while (anchor + 1 < periods.length && periods[anchor + 1].start <= last) anchor++;
+      const p = periods[anchor];
+      if (ended && !p.end && p.start >= first) { p.end = last; p.endFromDays = true; }
+    } else if (answers[textDate(dayNumber(first) - 1)] === false) {
+      inferred.push({start: first, ...(ended ? {end: last} : {}), fromDays: true});
+    }
+  }
+  const combined = periods.concat(inferred).sort((a, b) => a.start.localeCompare(b.start));
+  for (let i = 1; i < combined.length; i++) {
+    const a = combined[i - 1], b = combined[i];
+    if (!a.fromDays && !b.fromDays) continue;
+    const firstUncovered = dayNumber(a.end || a.start) + 1;
+    const from = position.get(textDate(firstUncovered));
+    if (from === undefined || position.get(b.start) - from !== dayNumber(b.start) - firstUncovered) b.gapBefore = true;
+  }
+  return combined;
+}
 function estimate(periods) {
   let start = Math.max(0, periods.length - 7);
   for (let i = start; i < periods.length; i++) if (periods[i].gapBefore) start = i;
@@ -245,7 +338,8 @@ function estimate(periods) {
     const last = dayNumber(series[series.length - 1].start);
     window = {first: textDate(last + Math.min(...intervals)), center: textDate(last + middle(intervals)), last: textDate(last + Math.max(...intervals))};
   }
-  return {series, intervals, completed, window, duration: completed.length ? middle(completed.map(bleedingDays)) : null};
+  const overlapsLastPeriod = Boolean(window && series.at(-1).end && series.at(-1).end >= window.first);
+  return {series, intervals, completed, window: overlapsLastPeriod ? null : window, overlapsLastPeriod, duration: completed.length ? middle(completed.map(bleedingDays)) : null};
 }
 function element(tag, content, className) {
   const el = document.createElement(tag);
@@ -260,14 +354,77 @@ function recordFile(data) {
   return readable.size <= fileLimit ? readable : new Blob([JSON.stringify(data)], {type: "application/json"});
 }
 let record = blank();
-let active = false, sample = false, dirty = false, downloadRequested = false;
+let active = false, dirty = false, copyState = "none";
 let visibleEntries = 8, editingStart = null, month = localToday().slice(0, 7) + "-01";
-let pendingImport = 0;
+let pendingImport = 0, undoCheck = null;
 function say(message = "", error = false) {
   byId("notice").textContent = message;
   byId("notice").classList.toggle("status-error", error);
 }
 function setMonth(date) { month = date.slice(0, 7) + "-01"; }
+function editCheckState() {
+  const date = byId("day-date").value;
+  const valid = validDate(date) && date <= localToday();
+  const answer = record.days?.[date];
+  byId("edit-yes").disabled = byId("edit-no").disabled = !valid;
+  byId("edit-yes").setAttribute("aria-pressed", String(answer === true));
+  byId("edit-no").setAttribute("aria-pressed", String(answer === false));
+  byId("remove-day").hidden = answer === undefined;
+  byId("day-detail").textContent = !valid ? "Choose a date through today." : answer === undefined ? "No check-in for this day." : answer ? "Logged as Period." : "Logged as No period.";
+}
+function openDayEditor(date) {
+  pendingImport++;
+  byId("day-date").max = localToday(); byId("day-date").value = date;
+  editCheckState(); byId("day-editor").showModal();
+}
+function writeCheck(date, answer, {personal = false, undo = false} = {}) {
+  const base = personal && record.example ? blank() : record;
+  const previous = base.days?.[date];
+  if (previous === answer) { if (byId("day-editor").open) byId("day-editor").close(); return; }
+  const days = {...base.days};
+  if (answer === undefined) delete days[date];
+  else days[date] = answer;
+  try {
+    record = checkedRecord({...base, version: 2, days}, localToday());
+  } catch (error) {
+    if (byId("day-editor").open) byId("day-detail").textContent = error.message;
+    else say(error.message, true);
+    return;
+  }
+  pendingImport++;
+  undoCheck = undo ? null : {date, previous};
+  dirty = true; active = true; copyState = "none"; setMonth(date);
+  const dialogWasOpen = byId("day-editor").open;
+  if (dialogWasOpen) byId("day-editor").close();
+  render(); say(undo ? "Check-in undone." : date === localToday() ? "" : "Check-in updated for " + pretty(date) + ".");
+  if (dialogWasOpen) {
+    byId("file-actions").scrollIntoView({block: "nearest"});
+    byId("save").focus({preventScroll: true});
+  }
+}
+async function checkToday(answer) {
+  if (record.example && dirty && !await confirmAction("Start a personal record?", "Keep any changes to the example first. Your check-in starts an empty personal file.", "Start my record")) return;
+  writeCheck(localToday(), answer, {personal: true});
+}
+byId("yes-today").onclick = () => checkToday(true);
+byId("no-today").onclick = () => checkToday(false);
+byId("undo-day").onclick = () => {
+  if (undoCheck?.addedStart) {
+    updatePeriods({...record, periods: record.periods.filter(p => p.start !== undoCheck.date)}, "First-day mark undone. Your check-in is still recorded.");
+  } else if (undoCheck) writeCheck(undoCheck.date, undoCheck.previous, {undo: true});
+  byId("yes-today").focus({preventScroll: true});
+};
+byId("edit-day").onclick = () => openDayEditor(localToday());
+byId("day-date").oninput = editCheckState;
+byId("edit-yes").onclick = () => writeCheck(byId("day-date").value, true);
+byId("edit-no").onclick = () => writeCheck(byId("day-date").value, false);
+byId("remove-day").onclick = () => writeCheck(byId("day-date").value, undefined);
+byId("mark-start").onclick = () => {
+  const today = localToday();
+  if (record.days?.[today] !== true) { render(); return; }
+  try { updatePeriods({...record, periods: [...record.periods, {start: today}]}, "Today marked as the first day.", today, {date: today, addedStart: true}); }
+  catch (error) { say(error.message, true); }
+};
 function renderCalendar(forecast) {
   const today = localToday();
   byId("month-title").textContent = pretty(month, {month: "long", year: "numeric"});
@@ -280,8 +437,15 @@ function renderCalendar(forecast) {
   for (let i = 0; i < 31; i++) {
     const date = textDate(first + i);
     if (!date.startsWith(month.slice(0, 7))) break;
-    const cell = element("td"), number = String(i + 1), marker = element("span", number, "day");
-    const logged = record.periods.some(p => p.start <= date && date <= (p.end || p.start));
+    const answer = record.days?.[date];
+    const cell = element("td"), number = String(i + 1), marker = element(answer === undefined ? "span" : "button", number, "day");
+    if (answer !== undefined) {
+      marker.classList.add("check-day");
+      marker.setAttribute("aria-label", "Edit " + pretty(date) + " check-in, " + (answer ? "period" : "no period"));
+      marker.onclick = () => openDayEditor(date);
+    }
+    if (answer === false) marker.classList.add("no-day");
+    const logged = answer === true || record.periods.some(p => p.start <= date && date <= (p.end || p.start));
     const expected = forecast.window && forecast.window.first <= date && date <= forecast.window.last;
     if (logged) marker.classList.add("period-day");
     if (expected) marker.classList.add("expected-day");
@@ -297,12 +461,20 @@ function renderCalendar(forecast) {
   byId("days").replaceChildren(view);
 }
 function render() {
-  const today = localToday(), f = estimate(record.periods);
-  const count = record.periods.length, last = record.periods[count - 1];
+  const today = localToday(), periods = periodsForDisplay(record), f = estimate(periods);
+  const count = periods.length, last = periods[count - 1], answer = record.days?.[today];
+  byId("yes-today").setAttribute("aria-pressed", String(answer === true));
+  byId("no-today").setAttribute("aria-pressed", String(answer === false));
+  byId("day-status").textContent = record.example ? "Your next check-in starts a personal record." : answer === true ? "Logged for today · Period" : answer === false ? "Logged for today · No period" : active ? "No check-in for today yet." : "Returning? Open your latest file first.";
+  byId("undo-day").hidden = !undoCheck;
+  byId("edit-day").hidden = !record.days;
+  byId("no-key").hidden = !record.days || !Object.values(record.days).includes(false);
+  const yesterday = textDate(dayNumber(today) - 1);
+  byId("mark-start").hidden = answer !== true || record.days?.[yesterday] === true || periods.some(p => p.start <= today && today <= (p.end || p.start)) || record.periods.some(p => p.start === yesterday);
   const todayLabel = byId("today-label");
   todayLabel.dateTime = today;
   todayLabel.textContent = pretty(today, {weekday: "short", month: "short", day: "numeric", year: "numeric"});
-  byId("forecast-label").textContent = sample ? "Example record · Next period" : "Next period";
+  byId("forecast-label").textContent = record.example ? "Example record · Next period" : "Next period";
   let title = "Your first forecast", summary = "Log four consecutive period starts to see when your next period may begin.";
   if (f.window) {
     const w = f.window, past = today > w.last;
@@ -311,6 +483,9 @@ function render() {
     summary = w.first === w.last ? recent + ", each " + f.intervals[0] + " days long." : recent + ", the observed start range is " + pretty(w.first) + " – " + pretty(w.last) + ".";
     if (past) summary += " That estimate has passed. Log your next start when it happens.";
     else summary += " Your next start can fall outside this estimate.";
+  } else if (f.overlapsLastPeriod) {
+    title = "Timing estimate paused";
+    summary = "Your latest period overlaps the dates suggested by earlier cycles. Log your next start to update the estimate.";
   } else if (last) {
     const needed = 4 - f.series.length;
     title = needed + " more " + (needed === 1 ? "start" : "starts") + " to go";
@@ -321,32 +496,42 @@ function render() {
   byId("duration").hidden = !count;
   byId("duration").textContent = f.duration === null ? "Add a last day to track bleeding duration." : (f.completed.length === 1 ? "One completed period · " : "Usual bleeding duration · about ") + f.duration + (f.duration === 1 ? " day" : " days");
   byId("example").hidden = active;
+  byId("add").textContent = record.example ? "Start my own record" : "Log other dates";
+  byId("finish").hidden = !last || Boolean(last.end || last.fromDays || record.example);
   byId("explain").hidden = !count;
-  byId("history-count").textContent = count ? count + (count === 1 ? " entry" : " entries") + (sample ? " · invented example" : "") : "No entries yet";
+  byId("history-count").textContent = count ? count + (count === 1 ? " entry" : " entries") + (record.example ? " · invented example" : "") : "No entries yet";
   byId("empty").hidden = count > 0;
+  byId("empty").textContent = record.days ? "Your check-ins are on the calendar. Log a known start or check in on consecutive days to see a period here." : "Periods you log will appear here.";
   const list = document.createDocumentFragment();
-  for (const p of record.periods.slice(-visibleEntries).reverse()) {
+  const manualByStart = new Map(record.periods.map(p => [p.start, p]));
+  for (const p of periods.slice(-visibleEntries).reverse()) {
     const li = element("li"), info = element("div");
     info.append(element("strong", pretty(p.start)));
     const details = p.end ? "Ended " + pretty(p.end) + " · " + bleedingDays(p) + (bleedingDays(p) === 1 ? " day" : " days") : "Last day unrecorded";
-    info.append(element("span", details + (p.gapBefore ? " · Gap before this entry" : ""), "detail"));
+    info.append(element("span", details + (p.fromDays || p.endFromDays ? " · From check-ins" : "") + (p.gapBefore ? " · Gap before this entry" : ""), "detail"));
     const edit = element("button", "Edit", "link");
-    edit.setAttribute("aria-label", "Edit period starting " + pretty(p.start));
-    edit.addEventListener("click", () => openEditor(p));
+    edit.setAttribute("aria-label", (record.example ? "Edit example period starting " : "Edit period starting ") + pretty(p.start));
+    edit.onclick = () => p.fromDays ? openDayEditor(p.start) : openEditor(manualByStart.get(p.start));
     li.append(info, edit); list.append(li);
   }
   byId("history-list").replaceChildren(list);
   byId("more").hidden = count <= visibleEntries;
   byId("clear").hidden = !active;
-  byId("save").hidden = !active;
-  const status = downloadRequested ? "Download requested · Check your files." : dirty ? "Unsaved changes · Save a copy to keep them." : active ? (sample ? "Example in memory" : "Opened revision " + record.revision) : "";
+  byId("file-actions").hidden = !active;
+  byId("kept").hidden = copyState !== "requested";
+  byId("save").textContent = copyState === "requested" ? "Download again" : record.revision ? "Save updated copy" : "Save first copy";
+  let status = record.example ? "Example in memory" : "Opened revision " + record.revision;
+  if (copyState === "requested") status = "Download requested. Check your files for " + copyName(record) + ".";
+  else if (copyState === "kept") status = "Copy confirmed. Open " + copyName(record) + " next time.";
+  else if (dirty) status = "Unsaved changes. Save a copy to keep them.";
   byId("file-status").textContent = status;
   renderCalendar(f);
 }
-function openEditor(entry) {
+function openEditor(entry, field = "start") {
+  pendingImport++;
   editingStart = entry ? entry.start : null;
   byId("entry-form").reset();
-  byId("editor-title").textContent = entry ? "Edit period" : "Log a period";
+  byId("editor-title").textContent = entry ? (record.example ? "Edit example period" : "Edit period") : "Log a period";
   byId("apply").textContent = entry ? "Apply changes" : "Add period";
   byId("remove").hidden = !entry;
   byId("start").value = entry ? entry.start : localToday();
@@ -354,27 +539,46 @@ function openEditor(entry) {
   byId("gap").checked = Boolean(entry?.gapBefore);
   byId("start").max = byId("end").max = localToday();
   byId("entry-error").textContent = "";
+  byId("gap-options").open = Boolean(entry?.gapBefore);
   byId("editor").showModal();
-  byId("start").focus();
+  byId(field).focus();
 }
 function resetEditor() {
   editingStart = null; byId("entry-form").reset(); byId("entry-error").textContent = "";
 }
-function updatePeriods(periods, message, date) {
-  record = checkedRecord({...record, periods}, localToday());
-  active = true; dirty = true; downloadRequested = false;
+function updatePeriods(next, message, date, undo = null) {
+  record = checkedRecord(next, localToday());
+  undoCheck = undo;
+  active = true; dirty = true; copyState = "none";
   if (date) setMonth(date);
-  byId("editor").close();
+  if (byId("editor").open) byId("editor").close();
   render(); say(message);
+  byId("file-actions").scrollIntoView({block: "nearest"});
   byId("save").focus({preventScroll: true});
+}
+function changedPeriods(periods, originalStart, replacement) {
+  const index = periods.findIndex(p => p.start === originalStart);
+  const remaining = periods.filter(p => p.start !== originalStart);
+  const previous = periods[index - 1], next = periods[index + 1];
+  // The break in tracking still exists if its marker is deleted or moved past a neighbor.
+  if (periods[index]?.gapBefore && next && (!replacement || replacement.start > next.start || (previous && replacement.start < previous.start))) {
+    remaining[index] = {...next, gapBefore: true};
+  }
+  if (replacement) remaining.push(replacement);
+  return remaining;
 }
 byId("entry-form").addEventListener("submit", event => {
   event.preventDefault();
   const entry = {start: byId("start").value};
   if (byId("end").value) entry.end = byId("end").value;
   if (byId("gap").checked) entry.gapBefore = true;
-  const periods = record.periods.filter(p => p.start !== editingStart);
-  try { updatePeriods([...periods, entry], editingStart ? "Entry updated." : "Period added.", entry.start); }
+  const original = record.periods.find(p => p.start === editingStart);
+  if (original && original.start === entry.start && original.end === entry.end && original.gapBefore === entry.gapBefore) {
+    byId("editor").close(); say("Entry unchanged."); return;
+  }
+  const base = record.example && !editingStart ? blank() : record;
+  const periods = changedPeriods(base.periods, editingStart, entry);
+  try { updatePeriods({...base, periods}, editingStart ? "Entry updated." : "Period added.", entry.start); }
   catch (error) { byId("entry-error").textContent = error.message; }
 });
 function confirmAction(title, message, accept) {
@@ -392,15 +596,18 @@ byId("accept-confirm").onclick = () => byId("confirm").close("yes");
 byId("cancel-confirm").onclick = () => byId("confirm").close("");
 byId("remove").onclick = async () => {
   if (await confirmAction("Delete this entry?", "Remove the period starting " + pretty(editingStart) + " from this session? Existing file copies keep their original contents.", "Delete entry")) {
-    updatePeriods(record.periods.filter(p => p.start !== editingStart), "Entry deleted. Save a new copy to keep this change.");
+    const periods = changedPeriods(record.periods, editingStart, null);
+    updatePeriods({...record, periods}, "Entry deleted. Save a new copy to keep this change.");
   }
 };
 function load(next, options = {}) {
   pendingImport++;
-  record = next; sample = Boolean(next.example); active = !options.empty;
-  dirty = false; downloadRequested = false; visibleEntries = 8;
+  undoCheck = null;
+  record = next; active = !options.empty;
+  dirty = false; copyState = "none"; visibleEntries = 8;
   setMonth(localToday());
   resetEditor(); byId("file").value = ""; byId("method-body").replaceChildren();
+  byId("day-date").value = ""; byId("day-detail").textContent = "";
   byId("confirm-message").textContent = "";
   render(); say();
 }
@@ -411,7 +618,6 @@ byId("example").onclick = () => {
     return {start: textDate(start), end: textDate(start + [4, 3, 4, 4][i])};
   });
   load(checkedRecord({...blank(), example: true, periods}, localToday()));
-  say("Example loaded. Clear the session to start your own record.");
 };
 byId("open").onclick = () => byId("file").click();
 byId("file").addEventListener("change", async event => {
@@ -427,6 +633,7 @@ byId("file").addEventListener("change", async event => {
     try { data = JSON.parse(source); } catch { throw Error("This is not a valid JSON record."); }
     const next = checkedRecord(data, localToday());
     if (dirty && !await confirmAction("Replace this session?", "Keep a copy of your current edits before opening another record.", "Replace session")) return;
+    if (request !== pendingImport) return;
     load(next); say("Record opened.");
   } catch (error) {
     if (request === pendingImport) {
@@ -435,24 +642,31 @@ byId("file").addEventListener("change", async event => {
     }
   }
 });
+function copyName(data) {
+  return (data.example ? "example-" : "record-") + String(data.revision).padStart(3, "0") + ".json";
+}
 byId("save").onclick = () => {
-  const revision = downloadRequested ? record.revision : (record.revision % 999999999) + 1;
+  const revision = copyState === "none" ? (record.revision % 999999999) + 1 : record.revision;
   const next = {...record, revision};
   const blob = recordFile(next);
   const url = URL.createObjectURL(blob), a = element("a");
-  a.href = url; a.download = (sample ? "example-" : "record-") + String(revision).padStart(3, "0") + ".json";
+  a.href = url; a.download = copyName(next);
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-  record = next; downloadRequested = true; render();
-  say("Open the latest copy next time. Choose a device-only folder to keep it off cloud storage.");
+  record = next; copyState = "requested"; render();
+  say("Keep the file in a device-only folder. If it didn’t arrive, download it again.");
+};
+byId("kept").onclick = () => {
+  dirty = false; copyState = "kept"; render(); say();
+  byId("save").focus({preventScroll: true});
 };
 byId("clear").onclick = async () => {
   if (await confirmAction("Clear this session?", "The record will be removed from this tab. Keep your latest file first. Saved copies stay on your device.", "Clear session")) {
-    load(blank(), {empty: true}); say("Session cleared."); byId("add").focus({preventScroll: true});
+    load(blank(), {empty: true}); say("Session cleared."); byId("yes-today").focus();
   }
 };
 byId("explain").onclick = () => {
-  const f = estimate(record.periods), body = byId("method-body");
+  const f = estimate(periodsForDisplay(record)), body = byId("method-body");
   body.replaceChildren(element("p", "Timing uses up to six recent start-to-start intervals after the last marked gap. Four consecutive starts are needed. The middle length predicts the central date. The shortest and longest give a historical range."));
   if (f.intervals.length) {
     const list = element("ul");
@@ -466,22 +680,31 @@ byId("explain").onclick = () => {
     body.append(list);
   }
   body.append(element("p", "These are calendar estimates. They cannot predict fertility or guide contraception."));
+  if (record.days) body.append(element("p", "A No followed the next day by a Yes marks a start. A continuous run of Yes days followed immediately by a No supplies a last day when the start is known. Missing check-ins stay unknown. Gaps between starts inferred from check-ins restart the timing estimate."));
   byId("method").showModal();
 };
 function moveMonth(step) {
   const date = new Date(month + "T00:00:00Z");
   date.setUTCMonth(date.getUTCMonth() + step);
-  setMonth(date.toISOString()); renderCalendar(estimate(record.periods));
+  setMonth(date.toISOString()); renderCalendar(estimate(periodsForDisplay(record)));
 }
 byId("prev").onclick = () => moveMonth(-1);
 byId("next").onclick = () => moveMonth(1);
-byId("more").onclick = () => { visibleEntries += 8; render(); };
+byId("more").onclick = () => {
+  const firstNew = visibleEntries;
+  visibleEntries += 8; render();
+  byId("history-list").children[firstNew].querySelector("button").focus();
+};
 byId("privacy-open").onclick = () => byId("privacy").showModal();
-byId("add").onclick = () => openEditor(null);
+byId("finish").onclick = () => openEditor(record.periods.at(-1), "end");
+byId("add").onclick = async () => {
+  if (record.example && dirty && !await confirmAction("Start your own record?", "Keep any example changes you want first. Adding your first personal period will replace this example.", "Continue")) return;
+  openEditor(null);
+};
 document.querySelectorAll("[data-close]").forEach(button => button.onclick = () => button.closest("dialog").close());
 byId("editor").addEventListener("close", () => { if (!byId("editor").open) resetEditor(); });
 window.addEventListener("beforeunload", event => {
-  if (dirty && !downloadRequested) { event.preventDefault(); event.returnValue = true; }
+  if (dirty) { event.preventDefault(); event.returnValue = true; }
 });
 window.addEventListener("pageshow", event => {
   if (event.persisted) {
@@ -490,12 +713,18 @@ window.addEventListener("pageshow", event => {
   }
 });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) render(); });
+function updateAtMidnight() {
+  const now = new Date(), next = new Date(now);
+  next.setHours(24, 0, 0, 0);
+  setTimeout(() => { render(); updateAtMidnight(); }, next - now);
+}
 const cleanApp = new URL(location.href);
 cleanApp.search = ""; cleanApp.hash = "";
 byId("offline").href = cleanApp.href;
 byId("offline").hidden = location.protocol === "file:";
 byId("offline-mode").hidden = !byId("offline").hidden;
 load(blank(), {empty: true});
+updateAtMidnight();
 </script>
 </body>
 </html>
