@@ -49,3 +49,20 @@ The simplest reliable save flow across the tested browsers was to keep the unloa
 - The forecast derives periods from supported transitions and keeps manual dates authoritative. For a cycle interval involving an inferred start, days inside an explicitly recorded period count as covered. This avoids treating a known bleeding span as a gap simply because the person did not tap each day. An unrecorded date outside covered spans can still break the timing series.
 - The theme follows the device on each fresh visit. Light and dark overrides apply to the open tab. The choice stays out of exported records and browser storage.
 - Desktop Chromium checks with synthetic data cover both file formats, repeat answers, undo, corrections, a local midnight transition and an answer that conflicts with a manual period. Physical iPhone and Android file picking, downloads and reopening are still unverified. On a phone the OS can close a tab before an unload warning appears.
+
+## Version 2.1 · On-device saving
+
+- The owner found that downloading a numbered file after every check-in and opening it on the next visit made a daily tap too much work. The app now writes personal changes to `localStorage` as the user acts. Opening the site again in the same browser profile restores the record. The downloaded HTML uses the same mechanism when the browser supports storage for local files. An existing v1 or v2 JSON file can be imported once. Example sessions stay temporary.
+- JSON exports still give the user a readable backup and a way to move between browsers or devices. A site-data reset, deletion of the browser profile or closure of a private session can remove the browser’s only copy. A failed browser save needs a visible way to keep the edit before closing.
+- The record stays available to anyone using the same browser profile. A confirmed clear removes Dayfold’s saved record. Downloaded backups are under the user’s control. The clean offline HTML contains only the program.
+- Closing the tab immediately exposed a race between a tap and the browser’s write lock. The tab now finishes a pending edit on close and checks its saved snapshot before replacing it. If a full browser store leaves an unsaved edit in one tab and another tab saves, the first tab can still download its edit. An unreadable stored record can be downloaded intact before clearing it.
+
+### Local forecast checks
+
+The timing estimate uses the rounded median of three to six recent start-to-start intervals after the last gap. Its range comes from the shortest and longest of those intervals. The calendar omits dates already answered and past dates. Continuous bleeding from a known start can pause a conflicting estimate before a last day is recorded. The forecast does not advance by an assumed number of missed cycles.
+
+The method panel replays the start-date calculation on up to six recent known starts, using only intervals preceding each target. After three scored starts it displays the median absolute error in days. The actual dates and scores stay in the browser.
+
+We checked the calculation on invented histories with known future starts. A steady 28-day cycle gave five errors of zero days. A single 42-day cycle among 28-day cycles gave a 14-day miss on that cycle and zero on the following four. A persistent shift from 28 to 34 days gave errors of 6, 6, 6, 3 and 0 days. These fixtures show how the estimator reacts to changes. They do not measure clinical accuracy.
+
+The hosted and offline regression suite passed in desktop Chrome 158 and Edge 158 using temporary profiles and synthetic records. It covered immediate close and reopen, quick corrections, imported older records, a storage failure during a conflicting edit, intact export of an unreadable record, and the absence of requests carrying personal check-ins. Physical phone testing remains open.

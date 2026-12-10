@@ -8,6 +8,8 @@ const {chromium} = require("playwright");
 
 const appPath = path.resolve(__dirname, "../index.html");
 const appUrl = pathToFileURL(appPath).href;
+const deviceKey = "dayfold.period-tracker.record.v1";
+const fixtureTime = new Date("2026-12-09T17:00:00Z");
 const fromPlan = {version: 1, periods: [
   {start: "2026-01-01", end: "2026-01-05"}, {start: "2026-01-29", end: "2026-02-01"},
   {start: "2026-02-28", end: "2026-03-04"}, {start: "2026-03-29"}
@@ -21,12 +23,14 @@ async function run() {
     context.setDefaultTimeout(6500);
     const errors = [], requests = [];
     const page = await context.newPage();
-    await page.clock.setFixedTime(new Date("2026-12-09T17:00:00Z"));
+    await page.clock.setFixedTime(fixtureTime);
     page.on("pageerror", error => errors.push(error.message));
     context.on("request", request => {
       if (/^https?:/.test(request.url())) requests.push(request.url());
     });
     const servedUrl = process.env.DAYFOLD_PREVIEW;
+    await checkDeviceRecord(browser, servedUrl || appUrl);
+    await checkBlockedStorage(browser, servedUrl || appUrl);
     await page.goto(servedUrl || appUrl);
     assert.equal(await page.locator("#empty").isVisible(), true);
     assert.deepEqual(requests, servedUrl ? [servedUrl] : []);
@@ -58,7 +62,7 @@ async function run() {
     await page.locator("#history-list button").first().click();
     await page.locator("#gap-options summary").click();
     await page.locator("#gap").check();
-    await page.locator("#apply").click();
+    await clickAndSettle(page.locator("#apply"));
     assert.match(await page.locator("#forecast-title").textContent(), /3 more starts/);
     const securityState = await page.evaluate(async () => ({
       databases: (await indexedDB.databases()).length, local: localStorage.length,
@@ -88,23 +92,24 @@ async function run() {
 
     await page.getByRole("button", {name: "Add last day", exact: true}).click();
     assert.equal(await page.locator("#end").evaluate(input => input === document.activeElement), true);
-    await page.locator("#apply").click();
+    await clickAndSettle(page.locator("#apply"));
     await notice("Entry unchanged");
-    assert.match(await page.locator("#file-status").textContent(), /Opened revision 0/);
+    assert.match(await page.locator("#day-status").textContent(), /Saved in this browser/i);
     await page.locator("#finish").click();
     await page.locator("#end").fill("2026-04-02");
-    await page.locator("#apply").click();
-    assert.match(await page.locator("#file-status").textContent(), /Unsaved/);
+    await clickAndSettle(page.locator("#apply"));
+    await notice("Entry updated");
+    assert.equal((await readDevice(page)).periods.at(-1).end, "2026-04-02");
     await page.locator("#add").click();
     await page.locator("#start").fill("2026-04-01");
-    await page.locator("#apply").click();
+    await clickAndSettle(page.locator("#apply"));
     assert.match(await page.locator("#entry-error").textContent(), /overlap/);
     await page.locator("#start").fill("2026-03-29");
-    await page.locator("#apply").click();
+    await clickAndSettle(page.locator("#apply"));
     assert.match(await page.locator("#entry-error").textContent(), /already/);
     await page.locator("#start").fill("2026-04-27");
     await page.locator("#end").fill("2026-04-27");
-    await page.locator("#apply").click();
+    await clickAndSettle(page.locator("#apply"));
     assert.equal(await page.locator("#history-list li").count(), 5);
 
     for (const invalid of ["{broken", {version: 2, periods: []}, {version: 1, periods: [{start: "2026-02-30"}]}, {version: 1, periods: [{start: "2999-01-01"}]}]) {
@@ -129,24 +134,20 @@ async function run() {
     const saved = JSON.parse(await fs.readFile(savedFile, "utf8"));
     assert.equal(saved.periods.at(-1).end, "2026-04-02");
     assert.equal(path.basename(await download("#save")), "record-001.json");
-    await page.locator("#kept").click();
-    assert.match(await page.locator("#file-status").textContent(), /Copy confirmed.*record-001.json/);
+    assert.equal(await page.locator("#kept").isVisible(), false, "Automatic saving needs no download confirmation.");
     const forecast = await page.locator("#forecast-title").textContent();
     await page.reload();
-    assert.equal(await page.locator("#history-list li").count(), 0);
-    await page.locator("#file").setInputFiles(savedFile);
-    await notice("Record opened");
     assert.equal(await page.locator("#forecast-title").textContent(), forecast);
     assert.equal(await page.locator("#history-list li").count(), 4);
     await page.locator("#history-list button").first().click();
     await page.locator("#gap-options summary").click();
     await page.locator("#gap").check();
-    await page.locator("#apply").click();
+    await clickAndSettle(page.locator("#apply"));
     assert.match(await page.locator("#forecast-title").textContent(), /3 more starts/);
     assert.equal(path.basename(await download("#save")), "record-002.json");
     await page.locator("#clear").click();
     await page.locator("#accept-confirm").click();
-    await notice("Session cleared");
+    await notice("Saved data cleared");
     assert.equal(await page.locator("#history-list li").count(), 0);
     assert.deepEqual(requests, []);
     assert.deepEqual(await context.cookies(), []);
@@ -186,14 +187,17 @@ async function run() {
     await page.getByRole("button", {name: "Start my own record"}).click();
     await page.keyboard.press("Escape");
     assert.equal(await page.locator("#history-list li").count(), 4, "Cancel leaves the example untouched.");
+    await page.evaluate(() => {
+      Storage.prototype.setItem = () => { throw new DOMException("Storage is full", "QuotaExceededError"); };
+    });
     await page.locator("#add").click();
-    await page.locator("#apply").click();
+    await clickAndSettle(page.locator("#apply"));
     assert.equal(await page.locator("#history-list li").count(), 1);
     assert.equal(await page.locator("#forecast-label").textContent(), "Next period");
     assert.equal(await page.locator("#file-actions").evaluate(el => {
       const bounds = el.getBoundingClientRect();
       return bounds.top >= 0 && bounds.bottom <= innerHeight;
-    }), true, "The full save action and status must be visible after a phone edit.");
+    }), true, "The fallback backup action must be visible after a phone edit fails to save.");
     const protocol = await context.newCDPSession(page);
     await protocol.send("Page.setDownloadBehavior", {behavior: "deny"});
     const [blockedCopy] = await Promise.all([page.waitForEvent("download"), page.locator("#save").click()]);
@@ -207,7 +211,8 @@ async function run() {
     await unload.dismiss();
     assert.equal(await page.locator("#history-list li").count(), 1);
     assert.deepEqual(errors, []);
-    console.log("Passed in " + browser.browserType().name() + " " + browser.version() + ". Forecast, edit, invalid import, offline round trip, privacy and layout checked.");
+    await require("./forecast.cjs")(browser, servedUrl || appUrl);
+    console.log("Passed in " + browser.browserType().name() + " " + browser.version() + ". Check-in, close and reopen, backups, storage recovery, forecasts, offline use and privacy checked.");
     console.log("Synthetic replay · absolute errors " + checks.errors.join(", ") + " days · 5 of 6 starts inside the displayed span.");
   } finally {
     await browser.close();
@@ -215,41 +220,187 @@ async function run() {
     await fs.rmdir(dir);
   }
 }
+
+async function clickAndSettle(control) {
+  await control.click();
+  await control.page().waitForFunction(() => pendingEdits.size === 0);
+}
+
+function readDevice(page) {
+  return page.evaluate(key => JSON.parse(localStorage.getItem(key)), deviceKey);
+}
+
+async function closeWithoutPrompt(page) {
+  let prompted = false;
+  page.once("dialog", async dialog => { prompted = true; await dialog.accept(); });
+  await Promise.all([page.waitForEvent("close"), page.close({runBeforeUnload: true})]);
+  assert.equal(prompted, false, "An automatically saved check-in must allow immediate close.");
+}
+
+async function checkDeviceRecord(browser, url) {
+  const context = await browser.newContext({timezoneId: "America/New_York"});
+  context.setDefaultTimeout(6500);
+  const requests = [];
+  context.on("request", request => {
+    if (/^(https?|file):/.test(request.url())) requests.push([request.method(), request.url(), request.resourceType(), request.postData()]);
+  });
+  async function openPage(date = fixtureTime) {
+    const page = await context.newPage();
+    await page.clock.setFixedTime(date);
+    await page.goto(url);
+    return page;
+  }
+  let page = await openPage();
+  await page.locator("#example").click();
+  await closeWithoutPrompt(page);
+  page = await openPage();
+  assert.equal(await page.locator("#example").isVisible(), true, "An example is temporary.");
+  await page.locator("#yes-today").click();
+  await closeWithoutPrompt(page);
+  page = await openPage();
+  assert.equal(await page.locator("#yes-today").getAttribute("aria-pressed"), "true");
+  await page.locator("#no-today").click();
+  await closeWithoutPrompt(page);
+  page = await openPage();
+  assert.equal(await page.locator("#no-today").getAttribute("aria-pressed"), "true");
+  assert.deepEqual((await readDevice(page)).days, {"2026-12-09": false});
+  await page.evaluate(() => {
+    document.getElementById("yes-today").click();
+    document.getElementById("no-today").click();
+  });
+  await page.waitForFunction(() => pendingEdits.size === 0);
+  assert.deepEqual((await readDevice(page)).days, {"2026-12-09": false}, "Keep the latest answer when a tap is corrected immediately.");
+  await closeWithoutPrompt(page);
+  const tomorrow = new Date("2026-12-10T17:00:00Z");
+  page = await openPage(tomorrow);
+  assert.equal(await page.locator("#no-today").getAttribute("aria-pressed"), "false");
+  await clickAndSettle(page.locator("#yes-today"));
+  assert.equal(await page.locator("#history-list li").count(), 1, "Yesterday's No and today's Yes produce a known start across visits.");
+  assert.deepEqual((await readDevice(page)).days, {"2026-12-09": false, "2026-12-10": true});
+  assert.deepEqual(await page.evaluate(() => Object.keys(localStorage)), [deviceKey]);
+  assert.deepEqual(await context.cookies(), []);
+
+  const otherProfile = await browser.newContext();
+  const otherPage = await otherProfile.newPage();
+  await otherPage.goto(url);
+  assert.equal(await readDevice(otherPage), null, "An independent browser profile starts empty.");
+  await otherProfile.close();
+
+  const importFixture = data => page.locator("#file").setInputFiles({
+    name: "backup.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(data))
+  });
+  await importFixture(fromPlan);
+  await page.locator("#cancel-confirm").click();
+  assert.equal(await page.locator("#yes-today").getAttribute("aria-pressed"), "true");
+  await importFixture(fromPlan);
+  await page.locator("#accept-confirm").click();
+  await page.locator("#notice").filter({hasText: "Record opened"}).waitFor();
+  await closeWithoutPrompt(page);
+  page = await openPage(tomorrow);
+  assert.equal(await page.locator("#history-list li").count(), 4, "An imported version 1 backup should only be needed once.");
+  const secondTab = await openPage(tomorrow);
+  const unsavedTab = await openPage(tomorrow);
+  await unsavedTab.evaluate(() => {
+    Storage.prototype.setItem = () => { throw new DOMException("Storage is full", "QuotaExceededError"); };
+  });
+  await clickAndSettle(unsavedTab.locator("#yes-today"));
+  await secondTab.locator("#no-today").click();
+  await page.locator('#no-today[aria-pressed="true"]').waitFor();
+  await unsavedTab.locator("#day-status").filter({hasText: "Another tab saved"}).waitFor();
+  assert.equal(await unsavedTab.locator("#yes-today").getAttribute("aria-pressed"), "true");
+  const [unsavedBackup] = await Promise.all([unsavedTab.waitForEvent("download"), unsavedTab.locator("#save").click()]);
+  assert.equal(JSON.parse(await fs.readFile(await unsavedBackup.path(), "utf8")).days["2026-12-10"], true);
+  await unsavedTab.locator("#kept").click();
+  await closeWithoutPrompt(unsavedTab);
+  const current = await readDevice(page);
+  await importFixture({...fromPlan, example: true});
+  await page.locator("#notice").filter({hasText: /example/i}).waitFor();
+  assert.deepEqual(await readDevice(page), current, "A sample file cannot overwrite personal data.");
+  await page.evaluate(() => localStorage.setItem("unrelated-site-item", "untouched"));
+  await page.locator("#clear").click();
+  await page.locator("#cancel-confirm").click();
+  assert.deepEqual(await readDevice(page), current);
+  await page.locator("#clear").click();
+  await page.locator("#accept-confirm").click();
+  await page.locator("#notice").filter({hasText: "Saved data cleared"}).waitFor();
+  await secondTab.locator("#example").waitFor();
+  assert.equal(await secondTab.locator("#history-list li").count(), 0, "Clearing one tab clears other open views.");
+  await closeWithoutPrompt(secondTab);
+  await closeWithoutPrompt(page);
+  page = await openPage(tomorrow);
+  assert.equal(await readDevice(page), null);
+  assert.equal(await page.locator("#history-list li").count(), 0);
+  assert.equal(await page.evaluate(() => localStorage.getItem("unrelated-site-item")), "untouched");
+  const damaged = '{"version":1,"periods":[BROKEN';
+  await page.evaluate(([key, raw]) => localStorage.setItem(key, raw), [deviceKey, damaged]);
+  await page.reload();
+  await page.locator("#day-status").filter({hasText: /could not be opened/i}).waitFor();
+  const original = page.getByRole("button", {name: "Download original"});
+  const [download] = await Promise.all([page.waitForEvent("download"), original.click()]);
+  assert.equal(await fs.readFile(await download.path(), "utf8"), damaged);
+  await clickAndSettle(page.locator("#yes-today"));
+  assert.equal(await page.evaluate(key => localStorage.getItem(key), deviceKey), damaged, "A check-in must not overwrite a damaged record.");
+  for (const request of requests) {
+    assert.deepEqual(request, ["GET", url, "document", null], "Only the static document may be requested during personal tracking.");
+  }
+  await context.close();
+}
+
+async function checkBlockedStorage(browser, url) {
+  const context = await browser.newContext({timezoneId: "America/New_York"});
+  context.setDefaultTimeout(6500);
+  await context.addInitScript(() => {
+    Object.defineProperty(window, "localStorage", {
+      get() { throw new DOMException("Browser storage disabled", "SecurityError"); }
+    });
+  });
+  const page = await context.newPage();
+  await page.clock.setFixedTime(fixtureTime);
+  await page.goto(url);
+  await clickAndSettle(page.locator("#no-today"));
+  assert.equal(await page.locator("#no-today").getAttribute("aria-pressed"), "true");
+  assert.doesNotMatch(await page.locator("#day-status").innerText(), /Saved in this browser/i);
+  const [backup] = await Promise.all([page.waitForEvent("download"), page.locator("#save").click()]);
+  assert.equal(await backup.failure(), null);
+  const record = JSON.parse(await fs.readFile(await backup.path(), "utf8"));
+  assert.deepEqual(record.days, {"2026-12-09": false}, "A denied storage permission must still allow a complete backup.");
+  await page.locator("#kept").click();
+  await closeWithoutPrompt(page);
+  await context.close();
+}
+
 async function checkDailyTracking(page, importFile, download, notice) {
   const yes = page.getByRole("button", {name: "Period today", exact: true});
   const no = page.getByRole("button", {name: "No period today", exact: true});
   await page.setViewportSize({width: 390, height: 680});
   await page.locator("#example").click();
-  await no.click();
+  await clickAndSettle(no);
   assert.equal(await page.locator("dialog[open]").count(), 0);
   assert.equal(await no.getAttribute("aria-pressed"), "true");
   assert.equal(await page.locator("#history-list li").count(), 0);
-  await no.click();
-  await page.locator("#undo-day").click();
+  await clickAndSettle(no);
+  await clickAndSettle(page.locator("#undo-day"));
   assert.equal(await no.getAttribute("aria-pressed"), "false", "A repeated answer adds no second change.");
-  await yes.click();
+  await clickAndSettle(yes);
   assert.equal(await page.locator("#history-list li").count(), 0, "An isolated Yes does not imply day one.");
   const single = JSON.parse(await fs.readFile(await download("#save"), "utf8"));
   assert.deepEqual(single.days, {"2026-12-09": true});
   assert.equal(single.example, undefined);
   assert.equal(single.version, 2);
-  await page.locator("#kept").click();
   await page.reload();
-  await importFile(single);
-  await notice("Record opened");
   assert.equal(await yes.getAttribute("aria-pressed"), "true");
-  await no.click();
-  await page.locator("#undo-day").click();
+  await clickAndSettle(no);
+  await clickAndSettle(page.locator("#undo-day"));
   assert.equal(await yes.getAttribute("aria-pressed"), "true");
-  await page.locator("#mark-start").click();
+  await clickAndSettle(page.locator("#mark-start"));
   assert.equal(await page.locator("#history-list li").count(), 1);
-  await no.click();
+  await clickAndSettle(no);
   await notice("Adjust the period dates");
   assert.equal(await yes.getAttribute("aria-pressed"), "true", "A contradictory check-in must preserve the manual entry.");
-  await page.locator("#undo-day").click();
+  await clickAndSettle(page.locator("#undo-day"));
   assert.equal(await page.locator("#history-list li").count(), 0);
   assert.equal(await yes.getAttribute("aria-pressed"), "true", "Undoing the boundary keeps the daily observation.");
-  await no.click();
+  await clickAndSettle(no);
   assert.equal(await no.getAttribute("aria-pressed"), "true");
 
   const days = {"2026-04-01": false, "2026-04-02": true, "2026-04-03": true, "2026-04-04": true, "2026-04-05": false};
@@ -259,15 +410,15 @@ async function checkDailyTracking(page, importFile, download, notice) {
   assert.match(await page.locator("#history-list li").innerText(), /3 days.*From check-ins/s);
   await page.locator("#edit-day").click();
   await page.locator("#day-date").fill("2026-04-03");
-  await page.locator("#remove-day").click();
+  await clickAndSettle(page.locator("#remove-day"));
   assert.match(await page.locator("#history-list li").innerText(), /Last day unrecorded/);
-  await page.locator("#undo-day").click();
+  await clickAndSettle(page.locator("#undo-day"));
   assert.match(await page.locator("#history-list li").innerText(), /3 days/);
   await page.locator("#edit-day").click();
   await page.locator("#day-date").fill("2026-04-03");
-  await page.locator("#edit-no").click();
+  await clickAndSettle(page.locator("#edit-no"));
   assert.equal(await page.locator("#history-list li").count(), 2);
-  await page.locator("#undo-day").click();
+  await clickAndSettle(page.locator("#undo-day"));
   assert.equal(await page.locator("#history-list li").count(), 1);
   const derived = await page.evaluate(days => {
     const display = periodsForDisplay({periods: [{start: "2026-04-02"}], days});
@@ -293,13 +444,13 @@ async function checkDailyTracking(page, importFile, download, notice) {
     assert.equal(await page.locator("#history-list li").count(), 1);
   }
   await page.clock.setFixedTime(new Date("2026-12-10T05:01:00Z"));
-  await yes.click();
+  await clickAndSettle(yes);
   const crossed = JSON.parse(await fs.readFile(await download("#save"), "utf8"));
   assert.equal(crossed.days["2026-12-10"], true);
   await page.clock.setFixedTime(new Date("2026-12-09T17:00:00Z"));
   await page.locator("#clear").click();
   await page.locator("#accept-confirm").click();
-  await notice("Session cleared");
+  await notice("Saved data cleared");
 }
 async function checkThemes(page) {
   const theme = page.getByRole("combobox", {name: "Color theme"});
@@ -350,6 +501,7 @@ async function checkCorrections(page, importFile, notice) {
 
   const year = {version: 1, periods: Array.from({length: 12}, (_, i) => ({start: "2025-" + String(i + 1).padStart(2, "0") + "-01"}))};
   await importFile(year);
+  await page.locator("#accept-confirm").click();
   const more = page.getByRole("button", {name: "Show earlier entries"});
   await more.waitFor({state: "visible"});
   await more.press("Enter");
@@ -372,11 +524,11 @@ async function checkCorrections(page, importFile, notice) {
   await page.locator("#add").click();
   await page.locator("#start").fill("2026-10-08");
   await page.evaluate(() => window.finishTestRead());
-  await page.locator("#apply").click();
+  await clickAndSettle(page.locator("#apply"));
   assert.equal(await page.locator("#history-list li").count(), 13);
   assert.match(await page.locator("#history-list li").first().innerText(), /Oct 8, 2026/);
   await page.locator("#clear").click();
   await page.locator("#accept-confirm").click();
-  await notice("Session cleared");
+  await notice("Saved data cleared");
 }
 run().catch(error => { console.error(error); process.exitCode = 1; });
