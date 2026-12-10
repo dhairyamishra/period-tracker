@@ -238,8 +238,10 @@ async function checkCorrections(page, importFile, notice) {
 
   const year = {version: 1, periods: Array.from({length: 12}, (_, i) => ({start: "2025-" + String(i + 1).padStart(2, "0") + "-01"}))};
   await importFile(year);
-  await page.locator("#more").focus();
-  await page.keyboard.press("Enter");
+  const more = page.getByRole("button", {name: "Show earlier entries"});
+  await more.waitFor({state: "visible"});
+  await more.press("Enter");
+  await page.locator("#history-list li").nth(11).waitFor();
   assert.equal(await page.locator("#history-list li").count(), 12);
   assert.equal(await page.locator("#history-list button").nth(8).evaluate(el => el === document.activeElement), true);
 

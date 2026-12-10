@@ -23,4 +23,6 @@ All three reviewers rechecked the v2 implementation in isolated Chrome sessions 
 
 Regression tests cover those interactions, both complete and incomplete record edits, keyboard history navigation, delayed imports, gap handling and timing conflicts. A final wording check found that an unchanged edit could announce “No changes to save” while other edits still needed saving. The message now reads “Entry unchanged.”
 
+The first pull-request run on Linux pressed Enter before the asynchronous import had revealed **Show earlier entries**. The keyboard regression now waits for the button to become visible before pressing Enter, then checks the twelve rows and the focused edit action.
+
 Physical iPhone and Android file handling, actual screen-reader use, and accuracy for real people remain unverified. The phone layout results here are browser viewport tests.
