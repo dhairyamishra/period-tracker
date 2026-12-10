@@ -12,6 +12,8 @@ After editing, save the numbered JSON file in a device-only folder. Once you can
 
 Dayfold 2.0 opens existing version 1 record files directly. To update an offline copy, download the current HTML and open your existing JSON file in it. The [v2 review report](V2-REVIEW.md) covers the issues reproduced and the fixes.
 
+Use the **Color theme** menu in the header to choose **Light mode**, **Dark mode** or **Device theme**. Each fresh session follows your device. Manual choices apply to the open tab and work offline.
+
 For a local web preview, run `python preview.py` from this directory and open [the loopback preview](http://127.0.0.1:8765/). It serves only the app page. **Download offline app** on that page gives you a clean copy of the program, even with a record open.
 
 ## How it works

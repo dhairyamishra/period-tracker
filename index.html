@@ -4,25 +4,32 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="light">
+<meta name="color-scheme" content="light dark">
 <meta name="referrer" content="no-referrer">
 <link rel="icon" href="data:,">
 <title>Dayfold · Period tracker</title>
 <style>
 :root {
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-  color: #203c34; background: #f6f6f0; color-scheme: light;
-  --ink: #203c34; --deep: #203e35; --muted: #50645b; --blush: #f1bca5;
-  --paper: #fffdf7; --line: #cbd2c7; --serif: Georgia, "Times New Roman", serif;
+  color-scheme: light dark;
+  --ink: light-dark(#203c34, #e7eee8); --deep: light-dark(#203e35, #213b32);
+  --muted: light-dark(#50645b, #b7c9be); --blush: #f1bca5;
+  --paper: light-dark(#fffdf7, #1c2b25); --line: light-dark(#cbd2c7, #53695d);
+  --action: light-dark(#203e35, #bdd9c2); --on-action: light-dark(#fffdf7, #17281e);
+  --focus: light-dark(#ad552d, #ffd19d); --error: light-dark(#91391f, #ffb49b);
+  --serif: Georgia, "Times New Roman", serif;
+  color: var(--ink); background: light-dark(#f6f6f0, #111b17);
 }
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
 * { box-sizing: border-box; }
 body { margin: 0; }
 button, input, a { font: inherit; }
 button, .button { cursor: pointer; }
 button:disabled { cursor: default; opacity: .55; }
-:focus-visible { outline: 3px solid #ad552d; outline-offset: 4px; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; }
 .hero :focus-visible { outline-color: #ffd19d; }
-.calendar :focus-visible { outline-color: #ad552d; }
+.calendar :focus-visible { outline-color: var(--focus); }
 [hidden] { display: none !important; }
 button { color: inherit; }
 button, .button { touch-action: manipulation; }
@@ -31,16 +38,18 @@ a { color: var(--ink); text-underline-offset: 3px; }
 header { border-bottom: 1px solid var(--line); }
 .masthead, .row, .calendar-head, .actions, .history-head, .toolbar, .dialog-head { display: flex; align-items: center; }
 .masthead, .calendar-head, .history-head, .toolbar, .dialog-head { justify-content: space-between; gap: 1rem; }
-.masthead { min-height: 76px; }
+.masthead { min-height: 76px; flex-wrap: wrap; padding-block: 8px; }
+.settings { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem; }
+#theme { font: inherit; font-size: .88rem; min-height: 40px; padding: .4rem .5rem; border: 1px solid var(--line); border-radius: 7px; color: var(--ink); background: var(--paper); }
 .brand { display: flex; align-items: center; gap: .65rem; font: bold 1.9rem var(--serif); letter-spacing: -.08em; }
 .mark { width: 29px; height: 29px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 2px; transform: rotate(-6deg); }
-.mark i { background: var(--deep); border-radius: 80% 15% 65% 20%; }
+.mark i { background: var(--action); border-radius: 80% 15% 65% 20%; }
 .mark i:nth-child(2), .mark i:nth-child(3) { transform: rotate(90deg); }
 .mark i:last-child { background: #ab583b; }
 .link, .icon { border: 0; background: transparent; }
 .link { font-weight: 600; text-decoration: underline; text-underline-offset: 4px; padding: .55rem .2rem; }
 .utility { font-size: .88rem; }
-.button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: .65rem 1.05rem; font-weight: 650; border: 1px solid var(--deep); border-radius: 8px; background: var(--deep); color: var(--paper); text-decoration: none; }
+.button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: .65rem 1.05rem; font-weight: 650; border: 1px solid var(--action); border-radius: 8px; background: var(--action); color: var(--on-action); text-decoration: none; }
 .button:hover { filter: brightness(1.1); }
 .button.secondary { color: var(--ink); background: transparent; border-color: #9ea99c; }
 .intro { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin: 34px 0 18px; }
@@ -49,7 +58,7 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 400; letter-spacing: -.045e
 h1 { font-size: clamp(2.15rem, 4vw, 3.1rem); }
 .muted, .date-today { color: var(--muted); }
 .date-today { font-size: .92rem; }
-.hero { position: relative; display: grid; grid-template-columns: 1.18fr 1fr; gap: clamp(24px, 4vw, 58px); align-items: center; background: var(--deep); color: var(--paper); border-radius: 17px; padding: clamp(24px, 4vw, 48px); }
+.hero { position: relative; display: grid; grid-template-columns: 1.18fr 1fr; gap: clamp(24px, 4vw, 58px); align-items: center; background: var(--deep); color: #fffdf7; border-radius: 17px; padding: clamp(24px, 4vw, 48px); }
 .hero-copy { min-width: 0; }
 .eyebrow { color: #e8baa6; font-size: .79rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; margin-bottom: 12px; }
 .hero h2 { font-size: clamp(2.5rem, 4.6vw, 4.35rem); line-height: 1.04; text-wrap: balance; margin-bottom: 14px; }
@@ -57,23 +66,23 @@ h1 { font-size: clamp(2.15rem, 4vw, 3.1rem); }
 .actions { flex-wrap: wrap; gap: 9px; }
 .hero .actions { margin-top: 24px; }
 .hero .button { background: var(--blush); border-color: var(--blush); color: #23392e; }
-.hero .button.secondary { background: transparent; border-color: #869f92; color: var(--paper); }
+.hero .button.secondary { background: transparent; border-color: #869f92; color: #fffdf7; }
 .hero .link { color: #f0d5c7; font-size: .88rem; }
 .hero-links { display: flex; gap: 1rem; flex-wrap: wrap; margin-top: 7px; }
 .duration { margin-top: 20px; padding-top: 14px; border-top: 1px solid #567167; color: #e6ede4; font-size: .94rem; }
-.calendar { overflow: hidden; background: var(--paper); color: var(--ink); padding: 19px 24px 18px; border-radius: 10px; box-shadow: 0 6px 0 #99ae98; }
+.calendar { overflow: hidden; background: var(--paper); color: var(--ink); padding: 19px 24px 18px; border-radius: 10px; box-shadow: 0 6px 0 light-dark(#99ae98, #415b4d); }
 .calendar-head { padding-bottom: 12px; border-bottom: 1px solid var(--line); }
 .calendar h3 { font-size: clamp(1.38rem, 2.5vw, 1.9rem); }
 .calendar-nav { gap: 4px; }
 .icon { display: inline-grid; place-items: center; min-width: 34px; min-height: 34px; border: 1px solid var(--line); border-radius: 50%; font-size: 1.08rem; }
-.icon:hover, .button.secondary:hover { background: #e9ece3; }
+.icon:hover, .button.secondary:hover { background: light-dark(#e9ece3, #37493e); }
 .hero .button.secondary:hover { background: #325246; }
 .calendar table { width: 100%; border-collapse: collapse; table-layout: fixed; text-align: center; font-variant-numeric: tabular-nums; }
 .calendar th { color: var(--muted); font-size: .77rem; padding: 11px 0 5px; font-weight: 600; }
 .calendar td { padding: 1px 0; height: 31px; font-size: .86rem; }
 .day { display: inline-grid; place-items: center; width: 29px; height: 29px; }
-.period-day { background: #f4c4b0; border-radius: 50%; }
-.expected-day { border: 1px dashed #385a4c; border-radius: 5px; }
+.period-day { background: #f4c4b0; color: #23392e; border-radius: 50%; }
+.expected-day { border: 1px dashed light-dark(#385a4c, #bdd9c2); border-radius: 5px; }
 .today { font-weight: 750; text-decoration: underline 2px; text-underline-offset: 3px; }
 .legend { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 10px; display: flex; flex-wrap: wrap; column-gap: 14px; row-gap: 5px; font-size: .76rem; color: var(--muted); }
 .legend span { display: inline-flex; align-items: center; gap: 5px; }
@@ -87,7 +96,7 @@ h1 { font-size: clamp(2.15rem, 4vw, 3.1rem); }
 .history-box { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 0 22px; }
 .empty { color: var(--muted); padding: 21px 0; }
 .history-list { list-style: none; padding: 0; margin: 0; }
-.history-list li { padding: 12px 0; display: flex; align-items: center; justify-content: space-between; gap: .75rem; border-bottom: 1px solid #dce0d7; }
+.history-list li { padding: 12px 0; display: flex; align-items: center; justify-content: space-between; gap: .75rem; border-bottom: 1px solid var(--line); }
 .history-list li:last-child { border: none; }
 .history-list strong { font-weight: 650; }
 .detail { display: block; color: var(--muted); font-size: .88rem; margin-top: 2px; }
@@ -95,7 +104,7 @@ h1 { font-size: clamp(2.15rem, 4vw, 3.1rem); }
 #file-status, #notice { font-size: .9rem; line-height: 1.5; }
 #notice:not(:empty) { padding: 8px 0; font-weight: 600; }
 #notice:empty { height: 0; }
-.status-error, .error { color: #92371e; }
+.status-error, .error, .danger { color: var(--error); }
 footer { border-top: 1px solid var(--line); padding: 17px 0 24px; }
 footer .wrap { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: .75rem; color: var(--muted); font-size: .88rem; }
 dialog { background: var(--paper); color: var(--ink); border: 1px solid var(--line); border-radius: 15px; width: min(510px, calc(100% - 24px)); max-height: 88dvh; padding: 24px; box-shadow: 0 18px 70px #142a2433; }
@@ -108,10 +117,9 @@ dialog ul { padding-left: 20px; }
 dialog .actions { margin-top: 20px; }
 label.field { display: block; margin: 13px 0; font-weight: 600; }
 .field span { font-weight: 400; color: var(--muted); font-size: .88rem; }
-input[type=date] { width: 100%; display: block; min-height: 44px; min-width: 0; border: 1px solid #9ba99b; background: #fff; color: var(--ink); border-radius: 6px; padding: 6px 10px; margin-top: 5px; }
+input[type=date] { width: 100%; display: block; min-height: 44px; min-width: 0; border: 1px solid #9ba99b; background: light-dark(#fff, #121f19); color: var(--ink); border-radius: 6px; padding: 6px 10px; margin-top: 5px; }
 .checkbox { display: flex; align-items: center; gap: 9px; min-height: 42px; }
-.checkbox input { width: 18px; height: 18px; accent-color: var(--deep); }
-.danger { color: #91391f; }
+.checkbox input { width: 18px; height: 18px; accent-color: var(--action); }
 .error { font-weight: 600; }
 .sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (max-width: 740px) {
@@ -133,7 +141,9 @@ input[type=date] { width: 100%; display: block; min-height: 44px; min-width: 0; 
 <body>
 <header><div class="wrap masthead">
   <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Dayfold</div>
-  <button class="link utility" id="privacy-open">Privacy &amp; files</button>
+  <div class="settings"><select id="theme" aria-label="Color theme">
+    <option value="system">Device theme</option><option value="light">Light mode</option><option value="dark">Dark mode</option>
+  </select><button class="link utility" id="privacy-open">Privacy &amp; files</button></div>
 </div></header>
 <main class="wrap">
   <div class="intro"><h1>Cycle overview</h1><time class="date-today" id="today-label"></time></div>
@@ -191,6 +201,10 @@ input[type=date] { width: 100%; display: block; min-height: 44px; min-width: 0; 
 <script>
 "use strict";
 const byId = id => document.getElementById(id);
+byId("theme").value = "system";
+byId("theme").addEventListener("change", event => {
+  document.documentElement.dataset.theme = event.target.value;
+});
 const dayMs = 86400000;
 const textDate = day => new Date(day * dayMs).toISOString().slice(0, 10);
 const dayNumber = date => Date.parse(date + "T00:00:00Z") / dayMs;

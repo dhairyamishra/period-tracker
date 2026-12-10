@@ -25,4 +25,6 @@ Regression tests cover those interactions, both complete and incomplete record e
 
 The first pull-request run on Linux pressed Enter before the asynchronous import had revealed **Show earlier entries**. The keyboard regression now waits for the button to become visible before pressing Enter, then checks the twelve rows and the focused edit action.
 
+At the user's request, the release also includes light and dark appearances. A native keyboard-accessible menu lets people follow the device or override it for the current tab. The tests switch the device preference and both overrides, check calendar and editor colors, and verify the forecast and export fields stay intact.
+
 Physical iPhone and Android file handling, actual screen-reader use, and accuracy for real people remain unverified. The phone layout results here are browser viewport tests.

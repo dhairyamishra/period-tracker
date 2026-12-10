@@ -44,8 +44,10 @@ async function run() {
     await page.locator("#example").click();
     assert.match(await page.locator("#forecast-label").textContent(), /Example record/);
     assert.equal(await page.locator("#history-list li").count(), 4);
+    await checkThemes(page);
     const example = await download("#save");
     assert.equal(path.basename(example), "example-001.json");
+    assert.deepEqual(Object.keys(JSON.parse(await fs.readFile(example, "utf8"))).sort(), ["example", "periods", "revision", "version"]);
     await page.locator("#file").setInputFiles(example);
     await notice("Record opened");
     assert.match(await page.locator("#forecast-label").textContent(), /Example/);
@@ -71,6 +73,8 @@ async function run() {
     await page.goto(pathToFileURL(htmlCopy).href);
     assert.equal(await page.locator("#offline-mode").isVisible(), true);
     assert.equal(await page.locator("#example").isVisible(), true);
+    assert.equal(await page.getByRole("combobox", {name: "Color theme"}).inputValue(), "system");
+    await page.locator("#theme").selectOption("dark");
     requests.length = 0;
     await importFile(fromPlan);
     await notice("Record opened");
@@ -207,6 +211,25 @@ async function run() {
     for (const file of await fs.readdir(dir)) await fs.unlink(path.join(dir, file));
     await fs.rmdir(dir);
   }
+}
+async function checkThemes(page) {
+  const theme = page.getByRole("combobox", {name: "Color theme"});
+  const colors = () => page.evaluate(() => ["html", ".calendar", "dialog", "#start"].map(selector => getComputedStyle(document.querySelector(selector)).backgroundColor));
+  const forecast = await page.locator("#forecast-title").textContent();
+  assert.equal(await theme.inputValue(), "system");
+  await page.emulateMedia({colorScheme: "light"});
+  const light = await colors();
+  await page.emulateMedia({colorScheme: "dark"});
+  const dark = await colors();
+  assert.ok(dark.every((color, i) => color !== light[i]), "Device preference recolors the page, calendar, dialog and input.");
+  await theme.selectOption("light");
+  assert.deepEqual(await colors(), light);
+  await theme.selectOption("dark");
+  await page.emulateMedia({colorScheme: "light"});
+  assert.deepEqual(await colors(), dark);
+  await theme.selectOption("system");
+  assert.deepEqual(await colors(), light);
+  assert.equal(await page.locator("#forecast-title").textContent(), forecast);
 }
 async function checkCorrections(page, importFile, notice) {
   const periods = ["01-01", "01-29", "02-26", "05-21", "06-18", "07-16"].map(date => ({start: "2026-" + date}));
