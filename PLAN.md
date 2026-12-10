@@ -2,6 +2,8 @@
 
 **Proof-of-concept plan for review · December 9, 2026**
 
+This document records the original file-based plan. After using the prototype, the owner requested a one-tap check-in that survives closing the app. The current workflow saves directly in the browser on this device and offers JSON backups. See the [current instructions](README.md) and [decision history](BUILD-NOTES.md).
+
 Give someone two answers when they open the tracker: roughly when their next period may start and how many days it may last. They should be able to get those answers for free, on a phone, without an account. If the website disappears tomorrow, their saved history and a downloaded copy of the tracker should still work together.
 
 ## What a month of use looks like
